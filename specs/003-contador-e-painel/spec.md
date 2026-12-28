@@ -14,3 +14,4 @@ Pedido do dono: um contador de erros na barra lateral direita e um painel para v
 - R6. Clicar num erro abre o artigo no modo de edição, com o trecho selecionado e centralizado.
 - R7. Um `revisoes.json` inválido aparece no painel com o motivo e não derruba os outros.
 - R8. O filtro por tipo vale para todos os artigos.
+- R9. (pedido depois da 0.3.0) O contador aparece também na barra de status, e clicar nele abre o painel.

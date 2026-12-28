@@ -35,6 +35,7 @@ Abra o `index.md` de uma publicação que tenha `revisoes.json` ao lado (formato
 - Se a troca cortaria marcação ou quebra de linha, se o trecho está no meio de uma palavra ou se a sugestão já parece aplicada, uma janela mostra o **antes e o depois** e pede confirmação.
 - Sublinhado **cinza** (trecho repetido sem `ocorrencia`): nada é gravado.
 - **Contador** na aba do painel, na barra lateral direita: `artigo aberto/vault` (ex.: `11/43`), ou só o total fora de um artigo; some quando não há erros. "Erro" é sugestão aberta cujo trecho está no texto. A aba é criada quando o Obsidian abre, sem tomar o foco.
+  - O mesmo número aparece na **barra de status**, embaixo à direita (`11/43 a corrigir`); clicar nele abre o painel. No celular o Obsidian não tem essa barra.
 - **Painel** (clique na aba ou use o comando **Abrir painel de revisões**): um grupo por artigo, com a contagem. O artigo aberto vem primeiro, com todas as situações e **Reabrir**; os outros mostram só os erros. Há filtro por tipo.
   - **Clicar num erro** (no trecho riscado → sugestão) abre o artigo no modo de edição com o trecho selecionado.
   - Aceitar um erro de outro artigo também abre o artigo, para a troca entrar no desfazer.

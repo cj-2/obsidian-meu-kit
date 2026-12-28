@@ -22,16 +22,26 @@ export function contagem(artigos: Artigo[], ativo: string | null): Contagem {
   return { noVault: artigos.reduce((n, a) => n + abertas(a), 0), noArtigo: doAtivo ? abertas(doAtivo) : null };
 }
 
-/** Escreve o contador no elemento; quem desenha o selo é o styles.css. */
-export function mostrarContador(el: HTMLElement, { noVault, noArtigo }: Contagem) {
-  if (!noVault) {
-    delete el.dataset.meuKitContador;
-    el.setAttribute('aria-label', 'Revisões');
-    return;
-  }
-  el.dataset.meuKitContador = noArtigo === null ? `${noVault}` : `${noArtigo}/${noVault}`;
+function descricao({ noVault, noArtigo }: Contagem) {
+  if (!noVault) return 'Revisões';
   const doArtigo = noArtigo === null ? '' : `, ${noArtigo} neste artigo`;
-  el.setAttribute('aria-label', `Revisões: ${noVault} a corrigir no vault${doArtigo}`);
+  return `Revisões: ${noVault} a corrigir no vault${doArtigo}`;
+}
+
+const numeros = ({ noVault, noArtigo }: Contagem) => (noArtigo === null ? `${noVault}` : `${noArtigo}/${noVault}`);
+
+/** O item da barra de status, por extenso. */
+export function mostrarNaBarra(el: HTMLElement, c: Contagem) {
+  el.hidden = !c.noVault;
+  el.textContent = `${numeros(c)} a corrigir`;
+  el.setAttribute('aria-label', descricao(c));
+}
+
+/** Escreve o contador na aba; quem desenha o selo é o styles.css. */
+export function mostrarContador(el: HTMLElement, c: Contagem) {
+  if (c.noVault) el.dataset.meuKitContador = numeros(c);
+  else delete el.dataset.meuKitContador;
+  el.setAttribute('aria-label', descricao(c));
 }
 
 export function tituloDe(caminho: string, doFrontmatter: unknown): string {

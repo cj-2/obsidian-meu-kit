@@ -3,7 +3,7 @@ import { editorInfoField, MarkdownPreviewRenderer, MarkdownRenderChild, Markdown
 import type { Modulo } from '../../core/feature';
 import { aceitar, descartar, reabrir } from './acoes';
 import { arquivosDaNota, irAoTrecho, textoDaNota } from './arquivos';
-import { contagem, mostrarContador, tituloDe, type Artigo } from './contador';
+import { contagem, mostrarContador, mostrarNaBarra, tituloDe, type Artigo } from './contador';
 import { extensaoDeRevisao } from './editor';
 import { marcarElemento } from './leitura';
 import { montarPainel, type DadosDoPainel } from './painel';
@@ -94,6 +94,7 @@ export const revisoes: Modulo<Plugin> = {
 
     // O Obsidian não documenta um selo para abas: tabHeaderEl é o elemento da aba na barra.
     function contar(dados: DadosDoPainel) {
+      mostrarNaBarra(barra, contagem(dados.artigos, dados.ativo));
       for (const folha of app.workspace.getLeavesOfType(TIPO_DO_PAINEL)) {
         const aba = (folha as unknown as { tabHeaderEl?: HTMLElement }).tabHeaderEl;
         if (aba) mostrarContador(aba, contagem(dados.artigos, dados.ativo));
@@ -119,9 +120,8 @@ export const revisoes: Modulo<Plugin> = {
       vista.contentEl.scrollTop = rolagem;
     }
 
-    /** Refaz o contador e os painéis; sem a aba na barra, não lê nada. */
+    /** Refaz os contadores e os painéis. */
     async function redesenhar(nova?: VistaDoPainel) {
-      if (!nova && !app.workspace.getLeavesOfType(TIPO_DO_PAINEL).length) return;
       const este = ++pedido;
       const dados = await levantar();
       if (!ligado || este !== pedido) return;
@@ -185,6 +185,12 @@ export const revisoes: Modulo<Plugin> = {
     }
 
     registrarPainel(plugin).desenhar = redesenhar;
+
+    // na barra de status (só no desktop): não depende de o painel estar aberto
+    const barra = plugin.addStatusBarItem();
+    barra.classList.add('meu-kit-barra', 'mod-clickable');
+    barra.hidden = true;
+    barra.addEventListener('click', () => void abrirPainel());
 
     const editor = extensaoDeRevisao({
       marcas: async (texto, view) => (ligado ? marcasDe(view.state.field(editorInfoField, false)?.file?.path ?? '', texto) : []),
@@ -298,6 +304,7 @@ export const revisoes: Modulo<Plugin> = {
       ligado = false;
       clearTimeout(espera);
       window.clearInterval(conferencia);
+      barra.remove();
       atualizar();
       app.workspace.detachLeavesOfType(TIPO_DO_PAINEL);
       extensoes.length = 0;

@@ -1,7 +1,7 @@
 import './dom';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abertas, contagem, mostrarContador, tituloDe } from '../src/features/revisoes/contador';
+import { abertas, contagem, mostrarContador, mostrarNaBarra, tituloDe } from '../src/features/revisoes/contador';
 import type { Artigo } from '../src/features/revisoes/contador';
 import { itensDoPainel, lerRevisoes } from '../src/features/revisoes/sugestoes';
 import { json, sugestao } from './apoio';
@@ -37,6 +37,18 @@ test('o contador mostra artigo/vault, só o vault fora de um artigo, e some no z
   mostrarContador(el, { noVault: 0, noArtigo: 0 });
   assert.equal(el.dataset.meuKitContador, undefined);
   assert.equal(el.getAttribute('aria-label'), 'Revisões');
+});
+
+test('na barra de status o contador vem por extenso e se esconde no zero', () => {
+  const el = document.createElement('div');
+  mostrarNaBarra(el, { noVault: 43, noArtigo: 11 });
+  assert.equal(el.textContent, '11/43 a corrigir');
+  assert.equal(el.hidden, false);
+  assert.equal(el.getAttribute('aria-label'), 'Revisões: 43 a corrigir no vault, 11 neste artigo');
+  mostrarNaBarra(el, { noVault: 43, noArtigo: null });
+  assert.equal(el.textContent, '43 a corrigir');
+  mostrarNaBarra(el, { noVault: 0, noArtigo: null });
+  assert.equal(el.hidden, true);
 });
 
 test('o título vem do frontmatter; sem ele, da pasta da publicação', () => {

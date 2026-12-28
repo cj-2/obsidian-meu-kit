@@ -43,5 +43,6 @@
   pointer-events: none;
 }
 .meu-kit-artigo > summary { cursor: pointer; font-weight: var(--font-semibold); margin: var(--size-4-2) 0; }
+.meu-kit-barra[hidden] { display: none; }
 .meu-kit-ir { cursor: pointer; }
 .meu-kit-ir:hover { background: var(--background-modifier-hover); }

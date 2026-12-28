@@ -7,6 +7,10 @@
 - Testes do painel (R4, R5, R7, R8) e do contador (R2).
 - `npm run test:reais` com o blog atual, em cópias: 77 sugestões, 43 abertas marcadas, 43 aceitas; texto antigo, 77 de 77.
 
+## 0.4.0 (R9)
+
+`typecheck`, `test` (61 testes) e `build` passaram; a fumaça cobre o item da barra de status, inclusive sem a aba lateral, o clique e a remoção ao desligar.
+
 ## Não verificado
 
 Nada dentro do Obsidian: ver o [roteiro](quickstart.md) e os [testes pendentes](../../docs/backlog/testes-pendentes.md).

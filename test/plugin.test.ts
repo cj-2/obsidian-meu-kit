@@ -114,6 +114,7 @@ class Plugin {
     metadataCache: { getFileCache: (f: typeof nota) => (f === outra ? { frontmatter: { title: 'O outro' } } : null) },
   };
   registerInterval(id: number) { return id; }
+  addStatusBarItem() { return document.body.appendChild(document.createElement('div')); }
   async loadData() { return this.dados; }
   async saveData(d: unknown) { this.dados = d; }
   addSettingTab() {}
@@ -180,6 +181,9 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   assert.equal(folhas.length, 1);
   const contador = () => barraLateral.tabHeaderEl.dataset.meuKitContador;
   assert.equal(contador(), '1/2');
+  // o mesmo número na barra de status, embaixo
+  const barra = () => document.querySelector<HTMLElement>('.meu-kit-barra')!;
+  assert.equal(barra().textContent, '1/2 a corrigir');
 
   // o JSON muda por fora, sem evento do vault: a conferência periódica percebe
   const original = arquivos['posts/b/revisoes.json'];
@@ -193,6 +197,15 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   eventos.get('vault:modify')!({ path: 'posts/b/revisoes.json' });
   await esperar(100);
   assert.equal(contador(), '1/2');
+
+  // sem a aba na barra lateral, o de baixo continua contando; clicar nele abre o painel
+  folhas.splice(0);
+  eventos.get('vault:modify')!({ path: 'posts/b/revisoes.json' });
+  await esperar(100);
+  assert.equal(barra().textContent, '1/2 a corrigir');
+  barra().click();
+  await esperar(100);
+  assert.equal(folhas.length, 1);
 
   // painel: aceitar e reabrir
   comandos.get('abrir-painel-de-revisoes').checkCallback(false);
@@ -261,6 +274,7 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   await plugin.alternarModulo('revisoes', false);
   assert.equal(leitores.length, 0);
   assert.equal(folhas.length, 0);
+  assert.equal(barra(), null);
   await plugin.alternarModulo('revisoes', true);
   await plugin.alternarModulo('revisoes', false);
 });

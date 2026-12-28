@@ -2,7 +2,8 @@ import type { EditorView } from '@codemirror/view';
 import { editorInfoField, MarkdownPreviewRenderer, MarkdownRenderChild, MarkdownView, Notice, type Plugin, type TFile } from 'obsidian';
 import type { Modulo } from '../../core/feature';
 import { aceitar, descartar, reabrir } from './acoes';
-import { arquivosDaNota, textoDaNota } from './arquivos';
+import { arquivosDaNota, irAoTrecho, textoDaNota } from './arquivos';
+import { contagem, mostrarContador, tituloDe, type Artigo } from './contador';
 import { extensaoDeRevisao } from './editor';
 import { marcarElemento } from './leitura';
 import { montarPainel, type DadosDoPainel } from './painel';
@@ -33,6 +34,9 @@ export const revisoes: Modulo<Plugin> = {
     let filtro = '';
     let pedido = 0;
     let espera: ReturnType<typeof setTimeout> | undefined;
+    let ultimo: DadosDoPainel | undefined;
+    let assinatura: string | undefined;
+    const expandidos = new Map<string, boolean>();
     const avisados = new Set<string>();
 
     const erroDe = (caminho: string, e: unknown) => `${caminho}: ${e instanceof Error ? e.message : e}. Nada será gravado nele.`;
@@ -74,46 +78,98 @@ export const revisoes: Modulo<Plugin> = {
       atualizar();
     }
 
-    async function dadosDoPainel(nota: TFile | null): Promise<DadosDoPainel> {
-      const dados: DadosDoPainel = { itens: [], noVault: 0 };
+    async function levantar(): Promise<DadosDoPainel> {
+      const artigos: Artigo[] = [];
       for (const f of app.vault.getMarkdownFiles()) {
+        const titulo = () => tituloDe(f.path, app.metadataCache.getFileCache(f)?.frontmatter?.title);
         try {
           const r = await revisoesDe(f.path);
-          if (!r) continue;
-          const itens = itensDoPainel(await textoDaNota(app, f), r);
-          dados.noVault += itens.filter((i) => i.sugestao.status === 'aberta').length;
-          if (f.path === nota?.path) dados.itens = itens;
+          if (r) artigos.push({ caminho: f.path, titulo: titulo(), itens: itensDoPainel(await textoDaNota(app, f), r) });
         } catch (e) {
-          if (f.path === nota?.path) dados.aviso = (e as Error).message;
+          artigos.push({ caminho: f.path, titulo: titulo(), itens: [], aviso: (e as Error).message });
         }
       }
-      const caminho = nota && caminhoDasRevisoes(nota.path);
-      if (!dados.aviso && !(caminho && (await app.vault.adapter.exists(caminho)))) dados.aviso = 'Esta nota não tem revisão.';
-      return dados;
+      return { artigos, ativo: app.workspace.getActiveFile()?.path ?? null };
     }
 
-    async function desenhar(vista: VistaDoPainel) {
-      const este = ++pedido;
-      const nota = app.workspace.getActiveFile();
-      const dados = await dadosDoPainel(nota);
-      if (!ligado || este !== pedido) return;
-      const painel = montarPainel(vista.contentEl.ownerDocument, dados, filtro, {
-        agir: (s, acao) => {
+    // O Obsidian não documenta um selo para abas: tabHeaderEl é o elemento da aba na barra.
+    function contar(dados: DadosDoPainel) {
+      for (const folha of app.workspace.getLeavesOfType(TIPO_DO_PAINEL)) {
+        const aba = (folha as unknown as { tabHeaderEl?: HTMLElement }).tabHeaderEl;
+        if (aba) mostrarContador(aba, contagem(dados.artigos, dados.ativo));
+      }
+    }
+
+    function mostrar(vista: VistaDoPainel, dados: DadosDoPainel) {
+      const painel = montarPainel(vista.contentEl.ownerDocument, dados, filtro, expandidos, {
+        agir: (artigo, s, acao) => {
+          const nota = app.vault.getFileByPath(artigo);
           if (nota) void agir(nota, s, acao);
         },
+        ir: (artigo, s) => void ir(artigo, s),
         filtrar: (tipo) => {
           filtro = tipo;
-          void desenhar(vista);
+          void redesenhar();
         },
+        alternar: (artigo, aberto) => void expandidos.set(artigo, aberto),
       });
+      const rolagem = vista.contentEl.scrollTop;
       vista.contentEl.textContent = '';
       vista.contentEl.appendChild(painel);
+      vista.contentEl.scrollTop = rolagem;
     }
 
-    function redesenharPaineis() {
+    /** Refaz o contador e os painéis; sem a aba na barra, não lê nada. */
+    async function redesenhar(nova?: VistaDoPainel) {
+      if (!nova && !app.workspace.getLeavesOfType(TIPO_DO_PAINEL).length) return;
+      const este = ++pedido;
+      const dados = await levantar();
+      if (!ligado || este !== pedido) return;
+      ultimo = dados;
+      const vistas = new Set(nova ? [nova] : []);
       for (const folha of app.workspace.getLeavesOfType(TIPO_DO_PAINEL)) {
-        if (folha.view instanceof VistaDoPainel) void desenhar(folha.view);
+        if (folha.view instanceof VistaDoPainel) vistas.add(folha.view);
       }
+      vistas.forEach((v) => mostrar(v, dados));
+      contar(dados);
+    }
+
+    function redesenharJa() {
+      void redesenhar();
+    }
+
+    function redesenharDepois() {
+      clearTimeout(espera);
+      espera = setTimeout(redesenharJa, 400);
+    }
+
+    async function ir(artigo: string, s: Sugestao) {
+      const nota = app.vault.getFileByPath(artigo);
+      if (!nota) return;
+      // a posição é achada de novo: o texto pode ter mudado desde o desenho do painel
+      const marca = (await marcasDe(artigo, await textoDaNota(app, nota))).find((m) => m.sugestao.id === s.id);
+      if (marca) await irAoTrecho(app, nota, marca.de, marca.ate);
+      else new Notice('meu-kit: o trecho não está mais no texto.');
+      redesenharJa();
+    }
+
+    /** Data e tamanho de cada revisoes.json. */
+    async function assinar() {
+      const partes: string[] = [];
+      for (const f of app.vault.getMarkdownFiles()) {
+        const caminho = caminhoDasRevisoes(f.path);
+        const dados = caminho && (await app.vault.adapter.stat(caminho));
+        if (dados) partes.push(`${caminho} ${dados.mtime} ${dados.size}`);
+      }
+      return partes.join('\n');
+    }
+
+    /** Pega o que mudou sem evento do vault. */
+    async function conferirArquivos() {
+      if (!ligado) return;
+      const agora = await assinar();
+      if (assinatura !== undefined && assinatura !== agora) atualizar();
+      else assinatura = agora;
     }
 
     async function abrirPainel() {
@@ -125,10 +181,10 @@ export const revisoes: Modulo<Plugin> = {
         folha = nova;
       }
       await app.workspace.revealLeaf(folha);
-      redesenharPaineis();
+      redesenharJa();
     }
 
-    registrarPainel(plugin).desenhar = desenhar;
+    registrarPainel(plugin).desenhar = redesenhar;
 
     const editor = extensaoDeRevisao({
       marcas: async (texto, view) => (ligado ? marcasDe(view.state.field(editorInfoField, false)?.file?.path ?? '', texto) : []),
@@ -168,32 +224,56 @@ export const revisoes: Modulo<Plugin> = {
     });
 
     function atualizar() {
+      // o que se vai ler agora deixa de ser novidade para a conferência periódica
+      void assinar().then((a) => (assinatura = a));
       app.workspace.iterateAllLeaves((folha) => {
         if (!(folha.view instanceof MarkdownView)) return;
         const cm = (folha.view.editor as unknown as { cm?: EditorView }).cm;
         cm?.dispatch({ effects: editor.recarregar.of(null) });
         folha.view.previewMode.rerender(true);
       });
-      redesenharPaineis();
+      redesenharJa();
     }
 
     // Os eventos ficam registrados no plugin; `ligado` os neutraliza quando o módulo é desligado.
+    function arquivoMudou(caminho: string) {
+      if (!ligado) return;
+      if (caminho.endsWith('/revisoes.json')) atualizar();
+      else if (caminho.endsWith('.md')) redesenharDepois();
+    }
+    plugin.registerEvent(app.vault.on('modify', (f) => arquivoMudou(f.path)));
+    plugin.registerEvent(app.vault.on('delete', (f) => arquivoMudou(f.path)));
     plugin.registerEvent(
-      app.vault.on('modify', (f) => {
-        if (ligado && f.path.endsWith('/revisoes.json')) atualizar();
+      app.vault.on('rename', (f, antes) => {
+        arquivoMudou(antes);
+        arquivoMudou(f.path);
       }),
     );
+    // ao mover abas o Obsidian pode refazer o cabeçalho: o contador é reescrito sem reler nada
+    plugin.registerEvent(
+      app.workspace.on('layout-change', () => {
+        if (ligado && ultimo) contar(ultimo);
+      }),
+    );
+    const conferencia = window.setInterval(() => conferirArquivos(), 3000);
+    plugin.registerInterval(conferencia);
+    app.workspace.onLayoutReady(async () => {
+      if (!ligado) return;
+      // na carga o 'create' dispara para cada arquivo, por isso só se registra aqui
+      plugin.registerEvent(app.vault.on('create', (f) => arquivoMudou(f.path)));
+      // a aba nasce sem focar nem abrir a barra: é onde o contador fica
+      await app.workspace.ensureSideLeaf(TIPO_DO_PAINEL, 'right', { active: false, reveal: false });
+      await redesenhar();
+    });
     plugin.registerEvent(
       app.workspace.on('active-leaf-change', (folha) => {
         // redesenhar ao focar o próprio painel engoliria o clique
-        if (ligado && folha && !(folha.view instanceof VistaDoPainel)) redesenharPaineis();
+        if (ligado && folha && !(folha.view instanceof VistaDoPainel)) redesenharJa();
       }),
     );
     plugin.registerEvent(
       app.workspace.on('editor-change', () => {
-        if (!ligado) return;
-        clearTimeout(espera);
-        espera = setTimeout(redesenharPaineis, 400);
+        if (ligado) redesenharDepois();
       }),
     );
     plugin.addCommand({
@@ -217,6 +297,7 @@ export const revisoes: Modulo<Plugin> = {
     return () => {
       ligado = false;
       clearTimeout(espera);
+      window.clearInterval(conferencia);
       atualizar();
       app.workspace.detachLeavesOfType(TIPO_DO_PAINEL);
       extensoes.length = 0;

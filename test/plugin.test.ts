@@ -9,13 +9,22 @@ import { EditorView } from '@codemirror/view';
 import { json, sugestao } from './apoio';
 
 const nota = { path: 'posts/a/index.md', name: 'index.md' };
+const outra = { path: 'posts/b/index.md', name: 'index.md' };
+const notas = [nota, outra];
 const arquivos: Record<string, string> = {
   'posts/a/index.md': 'fui na loja e na casa',
   'posts/a/revisoes.json': json([
     sugestao({ trecho: 'na loja', sugestao: 'à loja' }),
     sugestao({ id: 's2', trecho: 'na casa', sugestao: 'à casa' }),
   ]),
+  'posts/b/index.md': 'um texto\ncom o mato alto',
+  'posts/b/revisoes.json': json([sugestao({ id: 'b1', trecho: 'o mato', sugestao: 'o matagal' })]),
 };
+const datas: Record<string, number> = {};
+let ativa = nota;
+const eventos = new Map<string, (...a: any[]) => void>();
+const intervalos: (() => unknown)[] = [];
+let aoFicarPronto: () => unknown = () => {};
 const status = (i: number) => JSON.parse(arquivos['posts/a/revisoes.json']).sugestoes[i].status;
 
 const editores: unknown[] = [];
@@ -25,29 +34,37 @@ const comandos = new Map<string, any>();
 const folhas: any[] = [];
 const barraLateral: any = {
   view: null,
+  tabHeaderEl: document.createElement('div'),
   async setViewState({ type }: { type: string }) {
     this.view = vistas.get(type)!(this);
     folhas.push(this);
     await this.view.onOpen();
   },
 };
+const selecoes: unknown[] = [];
+let aberta = nota; // a nota que está na única aba de edição
 const editor = {
-  getValue: () => arquivos[nota.path],
+  getValue: () => arquivos[aberta.path],
   offsetToPos: (n: number) => ({ line: 0, ch: n }),
   replaceRange: (novo: string, de: { ch: number }, ate: { ch: number }) => {
-    arquivos[nota.path] = arquivos[nota.path].slice(0, de.ch) + novo + arquivos[nota.path].slice(ate.ch);
+    arquivos[aberta.path] = arquivos[aberta.path].slice(0, de.ch) + novo + arquivos[aberta.path].slice(ate.ch);
   },
+  setSelection: (de: { ch: number }, ate: { ch: number }) => selecoes.push([aberta.path, arquivos[aberta.path].slice(de.ch, ate.ch)]),
+  scrollIntoView: () => {},
+  focus: () => {},
 };
 let modo = 'source';
+let releituras = 0;
 class MarkdownView {
-  file = nota;
+  get file() { return aberta; }
   editor = editor;
-  previewMode = { rerender() {} };
+  previewMode = { rerender: () => void releituras++ };
   getMode = () => modo;
 }
 const folhaDaNota = {
   view: new MarkdownView(),
-  getViewState: () => ({ type: 'markdown', state: { mode: modo } }),
+  getViewState: () => ({ type: 'markdown', state: { mode: modo, file: aberta.path } }),
+  loadIfDeferred: async () => {},
   setViewState: async (v: { state: { mode: string } }) => void (modo = v.state.mode),
 };
 class Modal {
@@ -64,25 +81,39 @@ class Plugin {
     workspace: {
       updateOptions() {},
       iterateAllLeaves: (fn: (f: unknown) => void) => fn(folhaDaNota),
-      on: () => ({}),
-      getActiveFile: () => nota,
+      on: (nome: string, fn: () => void) => void eventos.set(nome, fn),
+      onLayoutReady: (fn: () => unknown) => void (aoFicarPronto = fn),
+      ensureSideLeaf: async (type: string) => {
+        if (!folhas.length) await barraLateral.setViewState({ type });
+        return barraLateral;
+      },
+      getLeaf: () => ({
+        openFile: async (f: typeof nota, o: { state: { mode: string } }) => {
+          aberta = ativa = f;
+          modo = o.state.mode;
+        },
+      }),
+      getActiveFile: () => ativa,
       getLeavesOfType: (t: string) => (t === 'markdown' ? [folhaDaNota] : folhas),
       getRightLeaf: () => barraLateral,
       revealLeaf: async () => {},
       detachLeavesOfType: () => folhas.splice(0),
     },
     vault: {
-      on: () => ({}),
-      getFileByPath: (p: string) => (p === nota.path ? nota : null),
-      getMarkdownFiles: () => [nota],
-      cachedRead: async () => arquivos[nota.path],
+      on: (nome: string, fn: () => void) => void eventos.set(`vault:${nome}`, fn),
+      getFileByPath: (p: string) => notas.find((n) => n.path === p) ?? null,
+      getMarkdownFiles: () => notas,
+      cachedRead: async (f: typeof nota) => arquivos[f.path],
       adapter: {
+        stat: async (p: string) => (p in arquivos ? { mtime: datas[p] ?? 0, size: arquivos[p].length } : null),
         exists: async (p: string) => p in arquivos,
         read: async (p: string) => arquivos[p],
         process: async (p: string, fn: (d: string) => string) => (arquivos[p] = fn(arquivos[p])),
       },
     },
+    metadataCache: { getFileCache: (f: typeof nota) => (f === outra ? { frontmatter: { title: 'O outro' } } : null) },
   };
+  registerInterval(id: number) { return id; }
   async loadData() { return this.dados; }
   async saveData(d: unknown) { this.dados = d; }
   addSettingTab() {}
@@ -117,6 +148,8 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   (Module as any)._load = function (nome: string, ...resto: unknown[]) {
     return nome === 'obsidian' ? obsidian : carregar.call(this, nome, ...resto);
   };
+  window.setInterval = ((fn: () => unknown) => intervalos.push(fn)) as never;
+  window.clearInterval = ((id: number) => void (intervalos[id - 1] = () => {})) as never;
   const Principal = require(resolve('dist/main.js')).default;
   const plugin = new Principal();
   await plugin.onload();
@@ -140,19 +173,70 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   assert.equal(status(0), 'descartada');
   assert.equal(arquivos[nota.path], 'fui na loja e na casa');
 
+  // barra lateral: a aba nasce sozinha, sem focar, já com o contador (artigo/vault)
+  assert.equal(folhas.length, 0);
+  await aoFicarPronto();
+  await esperar(100);
+  assert.equal(folhas.length, 1);
+  const contador = () => barraLateral.tabHeaderEl.dataset.meuKitContador;
+  assert.equal(contador(), '1/2');
+
+  // o JSON muda por fora, sem evento do vault: a conferência periódica percebe
+  const original = arquivos['posts/b/revisoes.json'];
+  await intervalos[0]();
+  arquivos['posts/b/revisoes.json'] = json([]);
+  datas['posts/b/revisoes.json'] = 1;
+  await intervalos[0]();
+  await esperar(100);
+  assert.equal(contador(), '1/1');
+  arquivos['posts/b/revisoes.json'] = original;
+  eventos.get('vault:modify')!({ path: 'posts/b/revisoes.json' });
+  await esperar(100);
+  assert.equal(contador(), '1/2');
+
   // painel: aceitar e reabrir
   comandos.get('abrir-painel-de-revisoes').checkCallback(false);
   await esperar(100);
   const painel = () => barraLateral.view.contentEl as HTMLElement;
   const botao = (nome: string) => [...painel().querySelectorAll('button')].find((b) => b.textContent === nome)!;
-  assert.match(painel().textContent!, /1 nesta nota, 1 no vault/);
+  assert.match(painel().textContent!, /2 no vault · 1 neste artigo/);
+  assert.match(painel().textContent!, /O outro \(1\)/);
   botao('Aceitar').click();
   await esperar(100);
   assert.equal(arquivos[nota.path], 'fui na loja e à casa');
   assert.equal(status(1), 'aceita');
+  assert.equal(contador(), '0/1');
+  // o que o próprio plugin gravou não conta como mudança de fora (redesenharia a leitura de novo)
+  const antes = releituras;
+  await intervalos[0]();
+  assert.equal(releituras, antes);
   [...painel().querySelectorAll('button')].filter((b) => b.textContent === 'Reabrir').at(-1)!.click(); // a descartada
   await esperar(100);
   assert.equal(status(0), 'aberta');
+  assert.equal(contador(), '1/2');
+
+  // clicar num erro de outro artigo abre o artigo no trecho
+  modo = 'preview';
+  [...painel().querySelectorAll('details')].find((d) => d.textContent!.startsWith('O outro'))!.querySelector<HTMLElement>('.meu-kit-ir')!.click();
+  await esperar(100);
+  assert.equal(aberta, outra);
+  assert.equal(modo, 'source');
+  assert.deepEqual(selecoes.at(-1), ['posts/b/index.md', 'o mato']);
+  eventos.get('active-leaf-change')!(folhaDaNota);
+  await esperar(100);
+  assert.equal(contador(), '1/2');
+  assert.match(painel().querySelector('details summary')!.textContent!, /O outro/);
+  // aceitar, pelo painel, um erro de um artigo que não está aberto: abre o artigo e troca o texto
+  aberta = ativa = nota;
+  eventos.get('active-leaf-change')!(folhaDaNota);
+  await esperar(100);
+  [...painel().querySelectorAll('details')].find((d) => d.textContent!.startsWith('O outro'))!.querySelector('button')!.click();
+  await esperar(100);
+  assert.equal(arquivos['posts/b/index.md'], 'um texto\ncom o matagal alto');
+  assert.equal(arquivos['posts/a/index.md'], 'fui na loja e à casa');
+  assert.equal(contador(), '0/1'); // o outro virou o aberto
+  aberta = ativa = nota;
+  delete arquivos['posts/b/revisoes.json'];
 
   // em modo de leitura, aceitar passa a nota para a edição; troca duvidosa pergunta antes
   arquivos[nota.path] = 'um de **mais** aqui';
@@ -178,4 +262,5 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   assert.equal(leitores.length, 0);
   assert.equal(folhas.length, 0);
   await plugin.alternarModulo('revisoes', true);
+  await plugin.alternarModulo('revisoes', false);
 });

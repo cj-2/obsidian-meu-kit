@@ -28,3 +28,20 @@
 .meu-kit-fechada { opacity: 0.65; }
 .meu-kit-painel .meu-kit-opcoes, .meu-kit-popover .meu-kit-opcoes, .meu-kit-confirmacao .meu-kit-opcoes { flex-direction: row; }
 .meu-kit-confirmacao pre { white-space: pre-wrap; user-select: text; }
+.workspace-tab-header[data-meu-kit-contador] { position: relative; }
+.workspace-tab-header[data-meu-kit-contador]::after {
+  content: attr(data-meu-kit-contador);
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 3px;
+  border-radius: var(--radius-s);
+  background: var(--color-orange);
+  color: var(--text-on-accent);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.2;
+  pointer-events: none;
+}
+.meu-kit-artigo > summary { cursor: pointer; font-weight: var(--font-semibold); margin: var(--size-4-2) 0; }
+.meu-kit-ir { cursor: pointer; }
+.meu-kit-ir:hover { background: var(--background-modifier-hover); }

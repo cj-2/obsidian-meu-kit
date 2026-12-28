@@ -3,3 +3,4 @@
 - **Nada foi testado dentro do Obsidian** por quem desenvolveu. O plugin montado rodou com um Obsidian de mentira (CodeMirror real, DOM do jsdom). Roteiro: [quickstart](../../specs/002-revisoes-formato-v2/quickstart.md).
 - Só conferível lá: aparência, posição do popover, hover no live preview, `getSectionInfo` no modo de leitura, painel lateral (foco, filtro, atualização), janela de confirmação, passagem da leitura para a edição, Ctrl+Z, ligar e desligar o módulo, celular.
 - Confirmação e trecho repetido: nenhuma publicação atual tem o caso; só dados fictícios.
+- Versão 0.3.0 ([roteiro](../../specs/003-contador-e-painel/quickstart.md)): o selo na aba (`tabHeaderEl` não é documentado), a criação da aba na carga, abas adiadas, ir ao trecho (seleção e rolagem), os eventos do vault para `.json` e o desempenho com o vault real.

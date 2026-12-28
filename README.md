@@ -34,12 +34,16 @@ Abra o `index.md` de uma publicação que tenha `revisoes.json` ao lado (formato
   - **Descartar** grava `descartada`, sem mexer no texto.
 - Se a troca cortaria marcação ou quebra de linha, se o trecho está no meio de uma palavra ou se a sugestão já parece aplicada, uma janela mostra o **antes e o depois** e pede confirmação.
 - Sublinhado **cinza** (trecho repetido sem `ocorrencia`): nada é gravado.
-- Comando **Abrir painel de revisões**: sugestões da nota por situação, filtro por tipo, "a corrigir" da nota e do vault, e **Reabrir** as aceitas e descartadas. Reabrir uma aceita não desfaz o texto, e sem o trecho ela não aparece.
+- **Contador** na aba do painel, na barra lateral direita: `artigo aberto/vault` (ex.: `11/43`), ou só o total fora de um artigo; some quando não há erros. "Erro" é sugestão aberta cujo trecho está no texto. A aba é criada quando o Obsidian abre, sem tomar o foco.
+- **Painel** (clique na aba ou use o comando **Abrir painel de revisões**): um grupo por artigo, com a contagem. O artigo aberto vem primeiro, com todas as situações e **Reabrir**; os outros mostram só os erros. Há filtro por tipo.
+  - **Clicar num erro** (no trecho riscado → sugestão) abre o artigo no modo de edição com o trecho selecionado.
+  - Aceitar um erro de outro artigo também abre o artigo, para a troca entrar no desfazer.
+  - Reabrir uma aceita não desfaz o texto, e sem o trecho ela não aparece.
 - Ctrl+Z desfaz só o texto: o JSON continua `aceita` até você reabrir.
 - Arquivo inválido ou com `versao` diferente de 2: o plugin avisa e não grava.
 - Comando **Recarregar revisões** se o arquivo mudar fora do Obsidian e as marcas não atualizarem.
 
-Mais em [docs/03-revisao-formato-2.md](docs/03-revisao-formato-2.md).
+Mais em [docs/03-revisao-formato-2.md](docs/03-revisao-formato-2.md) e [docs/04-contador-e-painel.md](docs/04-contador-e-painel.md).
 
 ## Desenvolver
 

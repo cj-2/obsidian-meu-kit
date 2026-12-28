@@ -15,17 +15,33 @@ export async function textoDaNota(app: App, nota: TFile): Promise<string> {
   return comLF(folhaDa(app, nota)?.view.editor.getValue() ?? (await app.vault.cachedRead(nota)));
 }
 
-/** O editor da nota, passando-a para o modo de edição se for preciso. */
+/** Mostra a nota em modo de edição e devolve o editor dela. */
 async function editorDa(app: App, nota: TFile) {
   let folha = folhaDa(app, nota);
   if (!folha) {
-    await app.workspace.getLeaf(false).openFile(nota, { state: { mode: 'source' } });
+    // uma aba adiada ainda não tem a MarkdownView: carregar antes de abrir outra
+    const adiada = app.workspace.getLeavesOfType('markdown').find((f) => f.getViewState().state?.file === nota.path);
+    if (adiada) await adiada.loadIfDeferred();
+    else await app.workspace.getLeaf(false).openFile(nota, { state: { mode: 'source' } });
     folha = folhaDa(app, nota);
-  } else if (folha.view.getMode() === 'preview') {
+  }
+  if (!folha) return;
+  await app.workspace.revealLeaf(folha);
+  if (folha.view.getMode() === 'preview') {
     const estado = folha.getViewState();
     await folha.setViewState({ ...estado, state: { ...estado.state, mode: 'source' } });
   }
-  return folha?.view.editor;
+  return folha.view.editor;
+}
+
+/** Abre a nota com o intervalo (posições no Markdown) selecionado e no meio da tela. */
+export async function irAoTrecho(app: App, nota: TFile, de: number, ate: number) {
+  const editor = await editorDa(app, nota);
+  if (!editor) return;
+  const [from, to] = [editor.offsetToPos(de), editor.offsetToPos(ate)];
+  editor.setSelection(from, to);
+  editor.scrollIntoView({ from, to }, true);
+  editor.focus();
 }
 
 export function arquivosDaNota(app: App, nota: TFile, caminhoJson: string): Arquivos {

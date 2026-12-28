@@ -1,26 +1,47 @@
-import { normalizar, planificar, type Plano } from './texto';
+import { normalizar, planificar } from './texto';
 
-/** Formato do revisoes.json do blog; campos desconhecidos são preservados na gravação. */
+/** Formato 2 do revisoes.json (docs/17 do blog). Campos desconhecidos são preservados na gravação. */
 export interface Sugestao {
   id: string;
   trecho: string;
   sugestao: string;
-  tipo?: string;
   motivo?: string;
+  tipo?: string;
   ocorrencia?: number;
-  criada_em?: string;
-  situacao?: string;
-  avaliada_em?: string;
-  conferencia?: { veredito?: string; comentario?: string; original?: string };
-  conclusao?: unknown;
+  validacao?: { decisao?: string; nota?: string; em?: string };
+  status?: string;
+  status_em?: string | null;
+  reavaliacao?: { nota?: string; em?: string };
 }
 
 export interface Revisoes {
   sugestoes: Sugestao[];
-  rodadas: { hash?: string; ids?: string[] }[];
 }
 
-export type Situacao = 'aberta' | 'aceita' | 'modificada';
+export const VERSAO = 2;
+
+export type Acao = 'aceitar' | 'descartar' | 'reabrir';
+
+/** Na ordem em que aparecem no painel. */
+export const ROTULOS: Record<string, string> = {
+  aberta: 'A corrigir',
+  aceita: 'Sugestão aceita',
+  descartada: 'Descartada',
+  resolvida: 'Resolvida',
+  descartada_pela_revisao: 'Descartada pela revisão',
+};
+
+export const rotuloDoStatus = (status = '') => ROTULOS[status] ?? status;
+
+export function acoesDe(status?: string): Acao[] {
+  if (status === 'aberta') return ['aceitar', 'descartar'];
+  return ['aceita', 'descartada', 'descartada_pela_revisao'].includes(status ?? '') ? ['reabrir'] : [];
+}
+
+export function selo(s: Sugestao): string {
+  if (s.validacao?.decisao === 'alterada') return 'ajustada na 2ª leitura';
+  return s.validacao?.decisao === 'nova' ? 'achada na 2ª leitura' : '';
+}
 
 export interface Marca {
   sugestao: Sugestao;
@@ -29,13 +50,16 @@ export interface Marca {
   /** Intervalo no Markdown (pode conter marcação no meio). */
   de: number;
   ate: number;
-  /** Se presente, o trecho é marcado mas não pode ser corrigido pelo plugin. */
+  /** Se presente, o trecho é marcado mas nada pode ser gravado. */
   bloqueio?: string;
+  /** Se presente, aceitar só com confirmação. */
+  duvida?: string;
 }
 
 export function lerRevisoes(json: string): Revisoes {
   const dados = JSON.parse(json);
-  if (!Array.isArray(dados?.sugestoes)) throw new Error("o revisoes.json precisa da lista 'sugestoes'");
+  if (dados?.versao !== VERSAO) throw new Error(`esperava "versao": ${VERSAO}, veio ${JSON.stringify(dados?.versao)}`);
+  if (!Array.isArray(dados.sugestoes)) throw new Error("o revisoes.json precisa da lista 'sugestoes'");
   const ids = new Set<string>();
   for (const s of dados.sugestoes) {
     if (![s?.id, s?.trecho, s?.sugestao].every((v) => typeof v === 'string' && v.trim())) {
@@ -44,22 +68,10 @@ export function lerRevisoes(json: string): Revisoes {
     if (ids.has(s.id)) throw new Error(`id repetido no revisoes.json: ${s.id}`);
     ids.add(s.id);
   }
-  return { sugestoes: dados.sugestoes, rodadas: Array.isArray(dados.rodadas) ? dados.rodadas : [] };
+  return { sugestoes: dados.sugestoes };
 }
 
-/** Mesma regra do revisoes.py (`situacao_de`) e da tela do blog. */
-export function situacaoDe(s: Sugestao, plano: Plano): Situacao {
-  if (plano.texto.includes(normalizar(s.trecho))) return 'aberta';
-  return plano.texto.includes(normalizar(s.sugestao)) ? 'aceita' : 'modificada';
-}
-
-/** As opções de correção: a sugestão e, se a segunda leitura a ajustou, a original. */
-export function opcoesDe(s: Sugestao): string[] {
-  const opcoes = [s.sugestao, s.conferencia?.original ?? ''].map(normalizar);
-  return [...new Set(opcoes)].filter((o) => o && o !== normalizar(s.trecho));
-}
-
-/** Posições de cada repetição (sem sobreposição), como o localizarTrecho do blog. */
+/** Posições de cada repetição, sem sobreposição. */
 export function ocorrencias(texto: string, trecho: string): number[] {
   const posicoes: number[] = [];
   if (!trecho) return posicoes;
@@ -78,38 +90,41 @@ function jaAplicada(texto: string, inicio: number, trecho: string, sugestao: str
 const LETRA = /[\p{L}\p{N}]/u;
 const meioDePalavra = (texto: string, i: number) => LETRA.test(texto[i - 1] ?? '') && LETRA.test(texto[i] ?? '');
 
-/** As sugestões abertas que dá para apontar no texto. `hashes`: os do texto atual (`hashesDe`). */
-export function marcar(markdown: string, revisoes: Revisoes, hashes: string[]): Marca[] {
+/** As sugestões abertas cujo trecho está no texto. As outras não são marcadas. */
+export function marcar(markdown: string, revisoes: Revisoes): Marca[] {
   const plano = planificar(markdown);
   const marcas: Marca[] = [];
   for (const s of revisoes.sugestoes) {
+    if (s.status !== 'aberta') continue;
     const trecho = normalizar(s.trecho);
     const achadas = ocorrencias(plano.texto, trecho);
     const inicio = achadas[(s.ocorrencia ?? 1) - 1];
-    if (inicio === undefined || jaAplicada(plano.texto, inicio, trecho, normalizar(s.sugestao))) continue;
+    if (inicio === undefined) continue;
     const fim = inicio + trecho.length;
-    let bloqueio: string | undefined;
+    const marca: Marca = { sugestao: s, inicio, de: plano.mapa[inicio], ate: plano.mapa[fim - 1] + 1 };
     if (s.ocorrencia === undefined && achadas.length > 1) {
-      bloqueio = `O trecho aparece ${achadas.length} vezes e a sugestão não diz qual. Corrija à mão.`;
-    } else if (s.ocorrencia !== undefined && !revisoes.rodadas.some((r) => r.ids?.includes(s.id) && hashes.includes(r.hash ?? ''))) {
-      bloqueio = 'Trecho repetido e o texto mudou desde a revisão: não dá para garantir qual é. Corrija à mão.';
+      marca.bloqueio = `O trecho aparece ${achadas.length} vezes e a sugestão não diz qual. Corrija à mão.`;
     } else if (meioDePalavra(plano.texto, inicio) || meioDePalavra(plano.texto, fim)) {
-      bloqueio = 'O trecho só aparece no meio de uma palavra. Corrija à mão.';
+      marca.duvida = 'O trecho está no meio de uma palavra.';
+    } else if (jaAplicada(plano.texto, inicio, trecho, normalizar(s.sugestao))) {
+      marca.duvida = 'O texto já parece ter a sugestão.';
     }
-    marcas.push({ sugestao: s, inicio, de: plano.mapa[inicio], ate: plano.mapa[fim - 1] + 1, bloqueio });
+    marcas.push(marca);
   }
   return marcas;
 }
 
-/** O hash do revisoes.py (sha256 do arquivo, 12 caracteres), para o texto com LF e com CRLF. */
-export async function hashesDe(markdown: string): Promise<string[]> {
-  const lf = markdown.replace(/\r\n/g, '\n');
-  return Promise.all(
-    [lf, lf.replace(/\n/g, '\r\n')].map(async (t) => {
-      const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
-      return Array.from(bytes.slice(0, 6), (b) => b.toString(16).padStart(2, '0')).join('');
-    }),
-  );
+export interface Item {
+  sugestao: Sugestao;
+  marca?: Marca;
+}
+
+/** O que o painel mostra: tudo, menos as abertas cujo trecho sumiu. */
+export function itensDoPainel(markdown: string, revisoes: Revisoes): Item[] {
+  const marcas = new Map(marcar(markdown, revisoes).map((m) => [m.sugestao.id, m]));
+  return revisoes.sugestoes
+    .filter((s) => s.status !== 'aberta' || marcas.has(s.id))
+    .map((s) => ({ sugestao: s, marca: marcas.get(s.id) }));
 }
 
 /** O revisoes.json da publicação, ou null se a nota não é o index.md de uma. */

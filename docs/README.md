@@ -5,6 +5,7 @@ Uma por arquivo `NN-titulo.md` (modelo: [`_template.md`](_template.md)).
 | # | Decisão | Resumo |
 |---|---|---|
 | 01 | [Módulos](01-modulos.md) | Cada funcionalidade é um módulo ligável |
-| 02 | [Revisão no texto](02-revisao-no-texto.md) | Mesma semântica do blog; na dúvida, não altera |
+| 02 | [Revisão no texto](02-revisao-no-texto.md) | Substituída pela 03 |
+| 03 | [Revisão, formato 2](03-revisao-formato-2.md) | O guia do blog é o contrato; status gravado; na dúvida, pergunta |
 
 Fora do formato de decisão: [`backlog/testes-pendentes.md`](backlog/testes-pendentes.md).

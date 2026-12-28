@@ -11,7 +11,7 @@ const s = sugestao({ trecho: 'na loja', sugestao: 'à loja' });
 
 function montar(doc: string) {
   const ext = extensaoDeRevisao({
-    marcas: async (texto) => marcar(texto, lerRevisoes(json([s])), []),
+    marcas: async (texto) => marcar(texto, lerRevisoes(json([s]))),
     dica: (_, marcas) => Object.assign(document.createElement('div'), { textContent: marcas.map((m) => m.sugestao.id).join() }),
   });
   const view = new EditorView({ state: EditorState.create({ doc, extensions: [ext.extensao] }), parent: document.body });

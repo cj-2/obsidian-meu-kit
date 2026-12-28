@@ -1,5 +1,7 @@
 # Contrato: `posts/<pasta>/revisoes.json` (dono: o blog)
 
+> Substituído: o formato é o 2, descrito em `docs/17-plugin-revisoes.md` do blog (ver a spec 002).
+
 ```json
 {
   "versao": 1,

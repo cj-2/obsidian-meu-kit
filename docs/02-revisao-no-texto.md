@@ -1,7 +1,7 @@
 # 02 — Revisão no texto
 
 **Data:** 2026-12-28
-**Status:** aceita (spec `001-revisao-no-texto`)
+**Status:** substituída por `03-revisao-formato-2.md`
 
 ## Contexto
 

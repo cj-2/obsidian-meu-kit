@@ -1,40 +1,67 @@
-import { opcoesDe, type Marca } from './sugestoes';
+import type { Confirmacao } from './edicao';
+import { acoesDe, selo, type Acao, type Marca, type Sugestao } from './sugestoes';
 
-function criar<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, classe: string, texto = ''): HTMLElementTagNameMap[K] {
-  const el = doc.createElement(tag);
+export function criar<K extends keyof HTMLElementTagNameMap>(pai: HTMLElement, tag: K, classe = '', texto = ''): HTMLElementTagNameMap[K] {
+  const el = pai.ownerDocument.createElement(tag);
   el.className = classe;
   el.textContent = texto;
-  return el;
+  return pai.appendChild(el);
 }
 
-/** A explicação e as opções de correção das sugestões sob o mouse. */
-export function montarPopover(doc: Document, marcas: Marca[], escolher: (marca: Marca, opcao: string) => void): HTMLElement {
-  const caixa = criar(doc, 'div', 'meu-kit-popover');
-  for (const marca of marcas) {
-    const s = marca.sugestao;
-    const item = caixa.appendChild(criar(doc, 'div', 'meu-kit-sugestao'));
-    if (s.tipo) item.appendChild(criar(doc, 'span', 'meu-kit-tipo', s.tipo));
-    item.appendChild(criar(doc, 'del', 'meu-kit-trecho', s.trecho));
-    if (s.motivo) item.appendChild(criar(doc, 'p', 'meu-kit-motivo', s.motivo));
-    const { veredito, comentario } = s.conferencia ?? {};
-    if (veredito) {
-      item.appendChild(criar(doc, 'p', 'meu-kit-conferencia', `2ª leitura: ${veredito}${comentario ? `. ${comentario}` : ''}`));
-    }
-    if (marca.bloqueio) {
-      item.appendChild(criar(doc, 'p', 'meu-kit-bloqueio', marca.bloqueio));
-      item.appendChild(criar(doc, 'p', 'meu-kit-motivo', `Sugestão: ${s.sugestao}`));
-      continue;
-    }
-    const opcoes = item.appendChild(criar(doc, 'div', 'meu-kit-opcoes'));
-    for (const opcao of opcoesDe(s)) {
-      const botao = opcoes.appendChild(criar(doc, 'button', 'meu-kit-opcao', opcao));
-      botao.type = 'button';
-      botao.addEventListener('click', () => {
-        for (const b of caixa.querySelectorAll('button')) b.disabled = true;
-        escolher(marca, opcao);
-      });
-    }
+export const NOMES: Record<Acao, string> = { aceitar: 'Aceitar', descartar: 'Descartar', reabrir: 'Reabrir' };
+
+export function botao(pai: HTMLElement, texto: string, clicar: () => void): HTMLButtonElement {
+  const b = criar(pai, 'button', '', texto);
+  b.type = 'button';
+  b.addEventListener('click', clicar);
+  return b;
+}
+
+/** A explicação de uma sugestão e os botões que o status dela permite. */
+export function descrever(pai: HTMLElement, s: Sugestao, bloqueio: string | undefined, agir: (acao: Acao) => void): HTMLElement {
+  const item = criar(pai, 'div', 'meu-kit-sugestao');
+  if (s.tipo) criar(item, 'span', 'meu-kit-tipo', s.tipo);
+  if (selo(s)) criar(item, 'span', 'meu-kit-selo', selo(s));
+  const troca = criar(item, 'p');
+  criar(troca, 'del', 'meu-kit-trecho', s.trecho);
+  troca.append(' → ');
+  criar(troca, 'ins', '', s.sugestao);
+  if (s.motivo) criar(item, 'p', '', s.motivo);
+  if (s.validacao?.nota) criar(item, 'p', 'meu-kit-nota', `2ª leitura: ${s.validacao.nota}`);
+  if (s.reavaliacao?.nota) criar(item, 'p', 'meu-kit-nota', `Reavaliação: ${s.reavaliacao.nota}`);
+  if (bloqueio) {
+    criar(item, 'p', 'meu-kit-bloqueio', bloqueio);
+    return item;
   }
+  const botoes = criar(item, 'div', 'meu-kit-opcoes');
+  for (const acao of acoesDe(s.status)) botao(botoes, NOMES[acao], () => agir(acao));
+  return item;
+}
+
+/** As sugestões sob o mouse. Um clique desativa todos os botões. */
+export function montarPopover(doc: Document, marcas: Marca[], agir: (marca: Marca, acao: Acao) => void): HTMLElement {
+  const caixa = doc.createElement('div');
+  caixa.className = 'meu-kit-popover';
+  for (const marca of marcas) {
+    descrever(caixa, marca.sugestao, marca.bloqueio, (acao) => {
+      for (const b of caixa.querySelectorAll('button')) b.disabled = true;
+      agir(marca, acao);
+    });
+  }
+  return caixa;
+}
+
+export function montarConfirmacao(doc: Document, c: Confirmacao, responder: (sim: boolean) => void): HTMLElement {
+  const caixa = doc.createElement('div');
+  caixa.className = 'meu-kit-confirmacao';
+  criar(caixa, 'p', '', c.motivo);
+  criar(caixa, 'h4', '', 'Antes');
+  criar(caixa, 'pre', '', c.antes);
+  criar(caixa, 'h4', '', 'Depois');
+  criar(caixa, 'pre', '', c.depois);
+  const botoes = criar(caixa, 'div', 'meu-kit-opcoes');
+  botao(botoes, 'Trocar mesmo assim', () => responder(true));
+  botao(botoes, 'Cancelar', () => responder(false));
   return caixa;
 }
 

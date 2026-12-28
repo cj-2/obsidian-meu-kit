@@ -7,15 +7,43 @@ export interface Edicao {
   texto: string;
 }
 
-export type Planejamento = { ok: true; edicao: Edicao } | { ok: false; motivo: string };
+export interface Confirmacao {
+  motivo: string;
+  antes: string;
+  depois: string;
+}
 
-const NAO_DA = 'A parte a trocar tem marcação ou quebra de linha no meio. Corrija à mão.';
+export interface Planejamento {
+  edicao: Edicao;
+  /** Presente quando a troca só pode ser feita depois de o dono ver o antes e o depois. */
+  confirmar?: Confirmacao;
+}
 
-/** A menor troca no Markdown que faz o trecho marcado ser lido como `opcao`. */
-export function planejar(markdown: string, marca: Marca, opcao: string): Planejamento {
+// Pares que não podem ser cortados ao meio.
+const PARES = [/\[[^\]]*\]\([^)]*\)/g, /\*\*[^*]+\*\*/g, /__[^_]+__/g, /~~[^~]+~~/g, /==[^=]+==/g, /`[^`]+`/g, /(?<!\*)\*[^*\n]+\*(?!\*)/g, /(?<![\p{L}\p{N}_])_[^_\n]+_(?![\p{L}\p{N}_])/gu];
+
+/** Alarga o intervalo até não cortar nenhum link nem ênfase ao meio. */
+function semCortar(markdown: string, de: number, ate: number): [number, number] {
+  const spans = PARES.flatMap((re) => [...markdown.matchAll(re)].map((m) => [m.index, m.index + m[0].length]));
+  for (let mudou = true; mudou; ) {
+    mudou = false;
+    for (const [ini, fim] of spans) {
+      const cruza = ini < ate && fim > de;
+      const cortaComeco = ini < de && ate >= fim;
+      const cortaFim = fim > ate && de <= ini;
+      if (cruza && (cortaComeco || cortaFim)) {
+        [de, ate] = [Math.min(de, ini), Math.max(ate, fim)];
+        mudou = true;
+      }
+    }
+  }
+  return [de, ate];
+}
+
+/** A menor troca no Markdown que faz o trecho ser lido como `depois`, ou null se ela não existe. */
+function trocaMinima(markdown: string, marca: Marca, depois: string): Edicao | null {
   const plano = planificar(markdown);
   const antes = normalizar(marca.sugestao.trecho);
-  const depois = normalizar(opcao);
   const menor = Math.min(antes.length, depois.length);
   let p = 0;
   while (p < menor && antes[p] === depois[p]) p++;
@@ -29,7 +57,7 @@ export function planejar(markdown: string, marca: Marca, opcao: string): Planeja
   if (velho) {
     de = plano.mapa[marca.inicio + p];
     ate = plano.mapa[marca.inicio + p + velho.length - 1] + 1;
-    if (markdown.slice(de, ate) !== velho) return { ok: false, motivo: NAO_DA };
+    if (markdown.slice(de, ate) !== velho) return null;
   } else {
     // Inserção: do lado da palavra, quando há marcação entre os dois vizinhos.
     const esquerda = p > 0 ? plano.mapa[marca.inicio + p - 1] + 1 : undefined;
@@ -38,12 +66,31 @@ export function planejar(markdown: string, marca: Marca, opcao: string): Planeja
     const soltaDireita = p === antes.length || antes[p] === ' ';
     if (esquerda !== undefined && (esquerda === direita || direita === undefined || (!soltaEsquerda && soltaDireita))) de = esquerda;
     else if (direita !== undefined && (esquerda === undefined || (soltaEsquerda && !soltaDireita))) de = direita;
-    else return { ok: false, motivo: NAO_DA };
+    else return null;
     ate = de;
   }
 
-  // Rede de segurança: o resultado precisa ser lido exatamente como a opção escolhida.
   const resultado = planificar(markdown.slice(0, de) + novo + markdown.slice(ate)).texto;
-  if (!resultado.startsWith(depois, marca.inicio)) return { ok: false, motivo: NAO_DA };
-  return { ok: true, edicao: { de, ate, texto: novo } };
+  return resultado.startsWith(depois, marca.inicio) ? { de, ate, texto: novo } : null;
+}
+
+export function planejar(markdown: string, marca: Marca): Planejamento {
+  const depois = normalizar(marca.sugestao.sugestao);
+  let edicao = trocaMinima(markdown, marca, depois);
+  let motivo = marca.duvida;
+  if (!edicao) {
+    const [de, ate] = semCortar(markdown, marca.de, marca.ate);
+    edicao = { de, ate, texto: depois };
+    motivo ??= 'A troca mexe em marcação ou em quebra de linha.';
+  }
+  if (!motivo) return { edicao };
+
+  const comeco = markdown.lastIndexOf('\n', Math.min(edicao.de, marca.de) - 1) + 1;
+  const quebra = markdown.indexOf('\n', Math.max(edicao.ate, marca.ate));
+  const fim = quebra === -1 ? markdown.length : quebra;
+  const antes = markdown.slice(comeco, fim);
+  return {
+    edicao,
+    confirmar: { motivo, antes, depois: antes.slice(0, edicao.de - comeco) + edicao.texto + antes.slice(edicao.ate - comeco) },
+  };
 }

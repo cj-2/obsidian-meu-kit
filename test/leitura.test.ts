@@ -11,7 +11,7 @@ const elemento = (html: string) => {
   el.innerHTML = html;
   return el;
 };
-const marcas = (s: object, texto = md) => marcar(texto, lerRevisoes(json([sugestao({ trecho: 'x', sugestao: 'y', ...s })])), []);
+const marcas = (s: object, texto = md) => marcar(texto, lerRevisoes(json([sugestao({ trecho: 'x', sugestao: 'y', ...s })])));
 const ultimo = { lineStart: 5, lineEnd: 5 };
 
 test('marca o trecho no parágrafo certo, atravessando negrito', () => {

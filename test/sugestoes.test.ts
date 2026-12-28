@@ -1,71 +1,85 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planificar } from '../src/features/revisoes/texto';
-import { caminhoDasRevisoes, hashesDe, lerRevisoes, marcar, situacaoDe } from '../src/features/revisoes/sugestoes';
+import { acoesDe, caminhoDasRevisoes, itensDoPainel, lerRevisoes, marcar, rotuloDoStatus, selo } from '../src/features/revisoes/sugestoes';
 import { json, sugestao } from './apoio';
 
-const marcas = (md: string, s: ReturnType<typeof sugestao>[], hashes: string[] = [], rodadas: object[] = []) =>
-  marcar(md, lerRevisoes(json(s, { rodadas })), hashes);
+const marcas = (md: string, ...s: ReturnType<typeof sugestao>[]) => marcar(md, lerRevisoes(json(s)));
+const casa = { trecho: 'a casa', sugestao: 'à casa' };
 
-test('recusa JSON sem a lista ou sem os campos obrigatórios', () => {
+test('recusa outra versão, JSON quebrado, sem a lista ou com sugestão incompleta', () => {
   assert.throws(() => lerRevisoes('{'));
-  assert.throws(() => lerRevisoes('{"sugestoes": 1}'));
-  assert.throws(() => lerRevisoes('{"sugestoes": [{"id": "s1", "trecho": "a"}]}'));
-  assert.throws(() => lerRevisoes(json([sugestao({ trecho: 'a', sugestao: 'b' }), sugestao({ trecho: 'c', sugestao: 'd' })])));
+  assert.throws(() => lerRevisoes('{"versao": 2}'));
+  assert.throws(() => lerRevisoes('{"versao": 3, "sugestoes": []}'), /versao/);
+  assert.throws(() => lerRevisoes('{"versao": 1, "sugestoes": []}'), /versao/);
+  assert.throws(() => lerRevisoes('{"versao": 2, "sugestoes": [{"id": "s1", "trecho": "a"}]}'));
+  assert.throws(() => lerRevisoes(json([sugestao(casa), sugestao(casa)])), /repetido/);
 });
 
-test('situação vem do texto e ignora o status gravado', () => {
-  const s = { ...sugestao({ trecho: 'fui na loja', sugestao: 'fui à loja' }), status: 'descartada', situacao: 'aceita' };
-  assert.equal(situacaoDe(s, planificar('eu fui  na\nloja')), 'aberta');
-  assert.equal(situacaoDe(s, planificar('eu fui à loja')), 'aceita');
-  assert.equal(situacaoDe(s, planificar('eu fui ao mercado')), 'modificada');
+test('marca só as abertas com trecho no texto', () => {
+  assert.equal(marcas('a casa', sugestao(casa)).length, 1);
+  assert.deepEqual(marcas('outra coisa', sugestao(casa)), []);
+  for (const status of ['aceita', 'descartada', 'resolvida', 'descartada_pela_revisao', 'novidade']) {
+    assert.deepEqual(marcas('a casa', sugestao({ ...casa, status })), [], status);
+  }
 });
 
-test('marca o trecho aberto, inclusive atravessando marcação', () => {
-  const md = 'Eu **não** precisa disso.';
-  const [m] = marcas(md, [sugestao({ trecho: 'não precisa', sugestao: 'não preciso' })]);
-  assert.equal(md.slice(m.de, m.ate), 'não** precisa');
+test('maiúsculas e acentos contam; marcação e quebra de linha não', () => {
+  assert.deepEqual(marcas('A casa', sugestao(casa)), []);
+  const md = '## Eu **não**\nprecisa';
+  const [m] = marcas(md, sugestao({ trecho: 'não precisa', sugestao: 'não preciso' }));
+  assert.equal(md.slice(m.de, m.ate), 'não**\nprecisa');
+});
+
+test('ocorrencia escolhe a repetição; maior que o número de repetições é "não achou"', () => {
+  const [m] = marcas('a casa e a casa', sugestao({ ...casa, ocorrencia: 2 }));
+  assert.equal(m.de, 9);
   assert.equal(m.bloqueio, undefined);
+  assert.deepEqual(marcas('a casa', sugestao({ ...casa, ocorrencia: 2 })), []);
 });
 
-test('não marca o que foi aceito ou modificado', () => {
-  assert.deepEqual(marcas('tudo certo', [sugestao({ trecho: 'errado', sugestao: 'certo' })]), []);
-});
-
-test('não marca quando a sugestão que contém o trecho já foi aplicada', () => {
-  assert.deepEqual(marcas('chegou o fim.', [sugestao({ trecho: 'o fim', sugestao: 'o fim.' })]), []);
-  assert.equal(marcas('chegou o fim', [sugestao({ trecho: 'o fim', sugestao: 'o fim.' })]).length, 1);
-});
-
-test('trecho repetido sem ocorrencia fica bloqueado', () => {
-  const [m] = marcas('a casa e a casa', [sugestao({ trecho: 'a casa', sugestao: 'à casa' })]);
+test('repetido sem ocorrencia: marca o primeiro e bloqueia', () => {
+  const [m] = marcas('a casa e a casa', sugestao(casa));
+  assert.equal(m.de, 0);
   assert.match(m.bloqueio!, /2 vezes/);
 });
 
-test('ocorrencia só vale se o texto for o mesmo da revisão', async () => {
-  const md = 'a casa e a casa';
-  const [atual] = await hashesDe(md);
-  const s = [sugestao({ trecho: 'a casa', sugestao: 'à casa', ocorrencia: 2 })];
-  const [ok] = marcas(md, s, [atual], [{ hash: atual, ids: ['s1'] }]);
-  assert.equal(ok.de, 9);
-  assert.equal(ok.bloqueio, undefined);
-  const [mudou] = marcas(md, s, [atual], [{ hash: 'outro', ids: ['s1'] }]);
-  assert.match(mudou.bloqueio!, /mudou desde a revisão/);
-  const [semRodada] = marcas(md, s, [atual]);
-  assert.ok(semRodada.bloqueio);
+test('pede confirmação quando o trecho está no meio de uma palavra ou a sugestão já parece aplicada', () => {
+  assert.match(marcas('na casa', sugestao(casa))[0].duvida!, /meio de uma palavra/);
+  assert.match(marcas('o fim.', sugestao({ trecho: 'o fim', sugestao: 'o fim.' }))[0].duvida!, /já parece/);
+  assert.equal(marcas('o fim', sugestao({ trecho: 'o fim', sugestao: 'o fim.' }))[0].duvida, undefined);
 });
 
-test('o hash é o do revisoes.py e aceita arquivo com CRLF', async () => {
-  const hashes = await hashesDe('a\nb\n');
-  // sha256("a\nb\n") e sha256("a\r\nb\r\n"), 12 primeiros caracteres
-  const { createHash } = await import('node:crypto');
-  const h = (t: string) => createHash('sha256').update(t).digest('hex').slice(0, 12);
-  assert.deepEqual(hashes, [h('a\nb\n'), h('a\r\nb\r\n')]);
+test('duas sugestões sobre o mesmo trecho são marcadas', () => {
+  assert.equal(marcas('a casa', sugestao(casa), sugestao({ id: 's2', trecho: 'a casa', sugestao: 'há casa' })).length, 2);
 });
 
-test('não corrige trecho que só sobrou no meio de uma palavra', () => {
-  const [m] = marcas('fui na escola', [sugestao({ trecho: 'a escola', sugestao: 'à escola' })]);
-  assert.match(m.bloqueio!, /meio de uma palavra/);
+test('painel: aberta sumida não aparece; as outras aparecem', () => {
+  const r = lerRevisoes(
+    json([
+      sugestao(casa),
+      sugestao({ id: 's2', trecho: 'sumiu', sugestao: 'x' }),
+      sugestao({ id: 's3', trecho: 'sumiu', sugestao: 'y', status: 'aceita' }),
+      sugestao({ id: 's4', trecho: 'sumiu', sugestao: 'z', status: 'resolvida' }),
+    ]),
+  );
+  const itens = itensDoPainel('a casa', r);
+  assert.deepEqual(itens.map((i) => i.sugestao.id), ['s1', 's3', 's4']);
+  assert.ok(itens[0].marca);
+  assert.equal(itens[1].marca, undefined);
+});
+
+test('botões, nomes e selos', () => {
+  assert.deepEqual(acoesDe('aberta'), ['aceitar', 'descartar']);
+  for (const s of ['aceita', 'descartada', 'descartada_pela_revisao']) assert.deepEqual(acoesDe(s), ['reabrir'], s);
+  assert.deepEqual(acoesDe('resolvida'), []);
+  assert.deepEqual(acoesDe('novidade'), []);
+  assert.equal(rotuloDoStatus('aberta'), 'A corrigir');
+  assert.equal(rotuloDoStatus('descartada_pela_revisao'), 'Descartada pela revisão');
+  assert.equal(rotuloDoStatus('novidade'), 'novidade');
+  const com = (decisao: string) => selo(sugestao({ ...casa, validacao: { decisao } }));
+  assert.equal(com('alterada'), 'ajustada na 2ª leitura');
+  assert.equal(com('nova'), 'achada na 2ª leitura');
+  assert.equal(com('mantida'), '');
 });
 
 test('só o index.md de uma publicação tem revisões', () => {

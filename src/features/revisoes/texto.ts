@@ -6,14 +6,12 @@ export interface Plano {
 
 export const normalizar = (s: string): string => s.replace(/\s+/g, ' ').trim();
 
-// Na ordem do texto_plano do revisoes.py. O grupo 1, quando existe, é o que continua visível.
+// As regras da seção 4 do guia do blog (docs/17-plugin-revisoes.md), e só elas: as repetições precisam
+// ser contadas como a skill conta. O grupo 1, quando existe, é o que continua visível.
 const MARCACAO: RegExp[] = [
   /^﻿?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/dg,
   /\{\{[<%][\s\S]*?[>%]\}\}/dg,
-  /<!--[\s\S]*?-->/dg,
-  /!\[\[[^\]]*\]\]/dg,
   /!\[[^\]]*\]\((?:"(?:\\.|[^"\\])*"|\([^()]*\)|[^()"])*\)/dg,
-  /\[\[(?:[^\]|]*\|)?([^\]|]*)\]\]/dg,
   /\[((?:\\.|[^\[\]\\])+)\]\((?:"(?:\\.|[^"\\])*"|\([^()]*\)|[^()"])*\)/dg,
   /^[ \t]*```.*$/dgm,
   /^[ \t]*(?:>[ \t]?)+/dgm,
@@ -26,8 +24,6 @@ const MARCACAO: RegExp[] = [
   /~~(.+?)~~/dg,
   /==(.+?)==/dg,
   /`([^`]+)`/dg,
-  /<\/?[a-zA-Z][^<>]*?(?<!:\/\/[^<>]*)>/dg,
-  /\\(?=[!-\/:-@\[-`{-~])/dg,
 ];
 
 export function planificar(markdown: string): Plano {

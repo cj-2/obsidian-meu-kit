@@ -1,42 +1,44 @@
-import type { EditorView } from '@codemirror/view';
-import type { App, TFile } from 'obsidian';
-import type { Arquivos } from './aplicar';
-import type { Edicao } from './edicao';
+import { MarkdownView, type App, type TFile, type WorkspaceLeaf } from 'obsidian';
+import type { Arquivos } from './acoes';
 
-const aplicada = (texto: string, e: Edicao) => texto.slice(0, e.de) + e.texto + texto.slice(e.ate);
+const comLF = (texto: string) => texto.replace(/\r\n/g, '\n');
 
-function json(app: App, caminho: string): Pick<Arquivos, 'lerJson' | 'editarJson'> {
-  return {
-    lerJson: () => app.vault.adapter.read(caminho),
-    editarJson: async (fn) => void (await app.vault.adapter.process(caminho, fn)),
-  };
+function folhaDa(app: App, nota: TFile): (WorkspaceLeaf & { view: MarkdownView }) | undefined {
+  const folhas = app.workspace
+    .getLeavesOfType('markdown')
+    .filter((f): f is WorkspaceLeaf & { view: MarkdownView } => f.view instanceof MarkdownView && f.view.file?.path === nota.path);
+  return folhas.find((f) => f.view.getMode() === 'source') ?? folhas[0];
 }
 
-/** No editor, a troca passa pelo CodeMirror: entra no desfazer (Ctrl+Z) e o Obsidian salva. */
-export function arquivosDoEditor(app: App, view: EditorView, caminhoJson: string): Arquivos {
-  return {
-    ...json(app, caminhoJson),
-    lerTexto: async () => view.state.doc.toString(),
-    editarTexto: async (esperado, e) => {
-      if (view.state.doc.toString() !== esperado) return false;
-      view.dispatch({ changes: { from: e.de, to: e.ate, insert: e.texto }, userEvent: 'input.meukit' });
-      return true;
-    },
-  };
+/** O texto como está agora: o do editor, se a nota estiver aberta. */
+export async function textoDaNota(app: App, nota: TFile): Promise<string> {
+  return comLF(folhaDa(app, nota)?.view.editor.getValue() ?? (await app.vault.cachedRead(nota)));
 }
 
-/** No modo de leitura não há editor: a troca é feita no arquivo, de uma vez só. */
+/** O editor da nota, passando-a para o modo de edição se for preciso. */
+async function editorDa(app: App, nota: TFile) {
+  let folha = folhaDa(app, nota);
+  if (!folha) {
+    await app.workspace.getLeaf(false).openFile(nota, { state: { mode: 'source' } });
+    folha = folhaDa(app, nota);
+  } else if (folha.view.getMode() === 'preview') {
+    const estado = folha.getViewState();
+    await folha.setViewState({ ...estado, state: { ...estado.state, mode: 'source' } });
+  }
+  return folha?.view.editor;
+}
+
 export function arquivosDaNota(app: App, nota: TFile, caminhoJson: string): Arquivos {
   return {
-    ...json(app, caminhoJson),
-    lerTexto: () => app.vault.read(nota),
-    editarTexto: async (esperado, e) => {
-      let ok = false;
-      await app.vault.process(nota, (atual) => {
-        ok = atual === esperado;
-        return ok ? aplicada(atual, e) : atual;
-      });
-      return ok;
+    lerTexto: () => textoDaNota(app, nota),
+    // sempre pelo editor, para a troca entrar no desfazer (Ctrl+Z)
+    trocar: async (esperado, e) => {
+      const editor = await editorDa(app, nota);
+      if (!editor || comLF(editor.getValue()) !== esperado) return false;
+      editor.replaceRange(e.texto, editor.offsetToPos(e.de), editor.offsetToPos(e.ate));
+      return true;
     },
+    lerJson: () => app.vault.adapter.read(caminhoJson),
+    editarJson: async (fn) => void (await app.vault.adapter.process(caminhoJson, fn)),
   };
 }

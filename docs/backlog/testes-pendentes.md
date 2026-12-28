@@ -1,5 +1,5 @@
 # Não verificado
 
-- **Nada foi testado dentro do Obsidian.** O plugin montado rodou com um Obsidian de mentira (CodeMirror real, DOM do jsdom). Roteiro: [quickstart](../../specs/001-revisao-no-texto/quickstart.md).
-- Só conferível lá: aparência, posição do popover, hover no live preview, `getSectionInfo` no modo de leitura (listas, citações, tabelas), aba de configurações, desfazer, convivência com o LanguageTool, celular.
-- Sugestões de trecho repetido ou bloqueado: só em testes com dados fictícios (as publicações atuais não têm casos).
+- **Nada foi testado dentro do Obsidian** por quem desenvolveu. O plugin montado rodou com um Obsidian de mentira (CodeMirror real, DOM do jsdom). Roteiro: [quickstart](../../specs/002-revisoes-formato-v2/quickstart.md).
+- Só conferível lá: aparência, posição do popover, hover no live preview, `getSectionInfo` no modo de leitura, painel lateral (foco, filtro, atualização), janela de confirmação, passagem da leitura para a edição, Ctrl+Z, ligar e desligar o módulo, celular.
+- Confirmação e trecho repetido: nenhuma publicação atual tem o caso; só dados fictícios.

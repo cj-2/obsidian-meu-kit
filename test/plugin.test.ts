@@ -26,7 +26,7 @@ class Plugin {
       on: () => ({}),
       getFileByPath: (p: string) => (p === nota.path ? nota : null),
       read: async () => arquivos[nota.path],
-      cachedRead: async () => arquivos[nota.path],
+      cachedRead: async () => "cache atrasado",
       process: async (_: unknown, fn: (d: string) => string) => (arquivos[nota.path] = fn(arquivos[nota.path])),
       adapter: {
         exists: async (p: string) => p in arquivos,

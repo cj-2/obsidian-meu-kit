@@ -54,13 +54,12 @@ export const revisoes: Modulo<Plugin> = {
       const nota = app.vault.getFileByPath(ctx.sourcePath);
       const caminho = caminhoDasRevisoes(ctx.sourcePath);
       if (!ligado || !nota || !caminho) return;
-      const texto = await app.vault.cachedRead(nota);
-      const marcas = await marcasDe(nota.path, texto);
-      // chamado só depois das leituras: a informação da seção precisa ser a de agora
+      // a seção é pedida já: depois das leituras o elemento pode ter mudado de lugar
       const secao = ctx.getSectionInfo(el);
-      if (!secao || secao.text !== texto) return;
+      if (!secao) return;
+      const marcas = await marcasDe(nota.path, secao.text);
       const fechar: (() => void)[] = [];
-      for (const { marca, elementos } of marcarElemento(el, texto, secao, marcas)) {
+      for (const { marca, elementos } of marcarElemento(el, secao.text, secao, marcas)) {
         for (const alvo of elementos) {
           fechar.push(
             flutuar(alvo, () =>

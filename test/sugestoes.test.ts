@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { planificar } from '../src/features/revisoes/texto';
-import { hashesDe, lerRevisoes, marcar, situacaoDe } from '../src/features/revisoes/sugestoes';
+import { caminhoDasRevisoes, hashesDe, lerRevisoes, marcar, situacaoDe } from '../src/features/revisoes/sugestoes';
 import { json, sugestao } from './apoio';
 
 const marcas = (md: string, s: ReturnType<typeof sugestao>[], hashes: string[] = [], rodadas: object[] = []) =>
@@ -66,4 +66,10 @@ test('o hash é o do revisoes.py e aceita arquivo com CRLF', async () => {
 test('não corrige trecho que só sobrou no meio de uma palavra', () => {
   const [m] = marcas('fui na escola', [sugestao({ trecho: 'a escola', sugestao: 'à escola' })]);
   assert.match(m.bloqueio!, /meio de uma palavra/);
+});
+
+test('só o index.md de uma publicação tem revisões', () => {
+  assert.equal(caminhoDasRevisoes('posts/0001-x/index.md'), 'posts/0001-x/revisoes.json');
+  assert.equal(caminhoDasRevisoes('posts/0001-x/nota.md'), null);
+  assert.equal(caminhoDasRevisoes('index.md'), 'revisoes.json');
 });

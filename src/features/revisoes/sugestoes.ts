@@ -111,3 +111,8 @@ export async function hashesDe(markdown: string): Promise<string[]> {
     }),
   );
 }
+
+/** O revisoes.json da publicação, ou null se a nota não é o index.md de uma. */
+export function caminhoDasRevisoes(nota: string): string | null {
+  return /(^|\/)index\.md$/.test(nota) ? nota.replace(/index\.md$/, 'revisoes.json') : null;
+}

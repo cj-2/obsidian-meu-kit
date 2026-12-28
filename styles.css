@@ -1,0 +1,24 @@
+.meu-kit-revisao {
+  background: transparent;
+  color: inherit;
+  text-decoration: underline wavy var(--color-orange);
+  text-underline-offset: 3px;
+  cursor: help;
+}
+.meu-kit-revisao-bloqueada { text-decoration-color: var(--text-muted); }
+.meu-kit-flutuante {
+  position: fixed;
+  z-index: var(--layer-popover);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+.meu-kit-popover { max-width: 320px; max-height: 50vh; overflow: auto; padding: var(--size-4-2); font-size: var(--font-ui-small); }
+.meu-kit-sugestao + .meu-kit-sugestao { border-top: 1px solid var(--background-modifier-border); margin-top: var(--size-4-2); padding-top: var(--size-4-2); }
+.meu-kit-popover p { margin: var(--size-4-1) 0; }
+.meu-kit-tipo { color: var(--text-accent); margin-right: var(--size-4-2); }
+.meu-kit-trecho, .meu-kit-conferencia { color: var(--text-muted); }
+.meu-kit-bloqueio { color: var(--text-warning); }
+.meu-kit-opcoes { display: flex; flex-direction: column; gap: var(--size-4-1); }
+.meu-kit-opcoes button { height: auto; white-space: normal; text-align: left; }

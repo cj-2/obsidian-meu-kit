@@ -24,6 +24,12 @@ test('mostra a explicação, o selo da 2ª leitura e os botões Aceitar e Descar
   assert.deepEqual(escolhas, ['descartar'], 'um clique só');
 });
 
+test('o hover diz que a sugestão é do meu-kit, uma vez só', () => {
+  const el = montarPopover(document, [...marcas('na loja'), ...marcas('na loja')], () => {});
+  assert.deepEqual([...el.querySelectorAll('.meu-kit-origem')].map((o) => o.textContent), ['meu-kit · Revisões']);
+  assert.equal(el.firstElementChild!.className, 'meu-kit-origem');
+});
+
 test('bloqueada: explica e não oferece botão', () => {
   const el = montarPopover(document, marcas('na loja na loja'), () => {});
   assert.equal(el.querySelectorAll('button').length, 0);

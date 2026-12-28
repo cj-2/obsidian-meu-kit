@@ -42,6 +42,8 @@ export function descrever(pai: HTMLElement, s: Sugestao, bloqueio: string | unde
 export function montarPopover(doc: Document, marcas: Marca[], agir: (marca: Marca, acao: Acao) => void): HTMLElement {
   const caixa = doc.createElement('div');
   caixa.className = 'meu-kit-popover';
+  // outros plugins também sugerem correções no hover: diz de quem é esta
+  criar(caixa, 'div', 'meu-kit-origem', 'meu-kit · Revisões');
   for (const marca of marcas) {
     descrever(caixa, marca.sugestao, marca.bloqueio, (acao) => {
       for (const b of caixa.querySelectorAll('button')) b.disabled = true;

@@ -29,7 +29,7 @@ Para atualizar, repita o build e a cópia e desative/ative o plugin.
 Abra o `index.md` de uma publicação que tenha `revisoes.json` ao lado (formato 2, gerado pela skill `/revisar`; contrato em `docs/17-plugin-revisoes.md` do blog).
 
 - Os trechos das sugestões **abertas** ficam sublinhados (fonte, live preview e leitura). Se o trecho sumiu do texto, a sugestão não aparece: a próxima `/revisar` a fecha.
-- Passe o mouse (no celular, toque no modo de leitura): tipo, motivo, nota da 2ª leitura e os botões.
+- Passe o mouse (no celular, toque no modo de leitura): o cabeçalho **meu-kit · Revisões** (para não confundir com outros corretores), tipo, motivo, nota da 2ª leitura e os botões.
   - **Aceitar** troca o trecho no editor (Ctrl+Z desfaz) e grava `aceita` com a data. No modo de leitura, a nota passa para o modo de edição.
   - **Descartar** grava `descartada`, sem mexer no texto.
 - Se a troca cortaria marcação ou quebra de linha, se o trecho está no meio de uma palavra ou se a sugestão já parece aplicada, uma janela mostra o **antes e o depois** e pede confirmação.

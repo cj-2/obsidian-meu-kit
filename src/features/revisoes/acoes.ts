@@ -1,11 +1,11 @@
 import { planejar, type Confirmacao, type Edicao } from './edicao';
-import { conferir, dataLocal, mudarStatus } from './registro';
+import { conferir, dataLocal, mudarStatus, type Mudanca } from './registro';
 import { marcar, type Marca, type Sugestao } from './sugestoes';
 
 export interface Arquivos {
   lerTexto(): Promise<string>;
-  /** Troca pelo editor, só se o texto ainda for `esperado`; devolve se trocou. */
-  trocar(esperado: string, edicao: Edicao): Promise<boolean>;
+  /** Troca pelo editor, só se o texto ainda for `esperado`; devolve se trocou. `mudanca` é o que o desfazer reverte. */
+  trocar(esperado: string, edicao: Edicao, mudanca: Mudanca): Promise<boolean>;
   lerJson(): Promise<string>;
   editarJson(fn: (atual: string) => string): Promise<void>;
 }
@@ -40,9 +40,15 @@ export function aceitar(arquivos: Arquivos, mostrada: Sugestao, confirmar: Confi
     if (plano.confirmar && !(await confirmar(plano.confirmar))) return { ok: false, motivo: 'Nada foi alterado.' };
     // o arquivo pode ter mudado enquanto a confirmação esperava
     conferir(await arquivos.lerJson(), atual, ['aberta']);
-    if (!(await arquivos.trocar(texto, plano.edicao))) return { ok: false, motivo: 'O texto mudou. Tente de novo.' };
+    const data = dataLocal(new Date());
+    const mudanca: Mudanca = {
+      sugestao: atual,
+      de: { status: 'aberta', status_em: atual.status_em ?? null },
+      para: { status: 'aceita', status_em: data },
+    };
+    if (!(await arquivos.trocar(texto, plano.edicao, mudanca))) return { ok: false, motivo: 'O texto mudou. Tente de novo.' };
     try {
-      await arquivos.editarJson((json) => mudarStatus(json, atual, ['aberta'], 'aceita', dataLocal(new Date())));
+      await arquivos.editarJson((json) => mudarStatus(json, atual, ['aberta'], 'aceita', data));
     } catch (e) {
       return { ok: true, aviso: `Texto corrigido, mas o revisoes.json não foi atualizado: ${mensagem(e)}` };
     }

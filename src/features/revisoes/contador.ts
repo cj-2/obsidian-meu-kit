@@ -4,6 +4,7 @@ export interface Artigo {
   caminho: string;
   titulo: string;
   itens: Item[];
+  draft?: boolean;
   /** O revisoes.json deste artigo não dá para usar. */
   aviso?: string;
 }
@@ -43,6 +44,9 @@ export function mostrarContador(el: HTMLElement, c: Contagem) {
   else delete el.dataset.meuKitContador;
   el.setAttribute('aria-label', descricao(c));
 }
+
+/** Rascunho do Hugo: `draft: true` no front matter. */
+export const eRascunho = (draft: unknown) => String(draft) === 'true';
 
 export function tituloDe(caminho: string, doFrontmatter: unknown): string {
   if (typeof doFrontmatter === 'string' && doFrontmatter.trim()) return doFrontmatter;

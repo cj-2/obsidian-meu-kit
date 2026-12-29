@@ -3,11 +3,13 @@ import { editorInfoField, MarkdownPreviewRenderer, MarkdownRenderChild, Markdown
 import type { Modulo } from '../../core/feature';
 import { aceitar, descartar, reabrir } from './acoes';
 import { arquivosDaNota, irAoTrecho, textoDaNota } from './arquivos';
-import { contagem, mostrarContador, mostrarNaBarra, tituloDe, type Artigo } from './contador';
+import { contagem, eRascunho, mostrarContador, mostrarNaBarra, tituloDe, type Artigo } from './contador';
+import { extensaoDeDesfazer } from './desfazer';
 import { extensaoDeRevisao } from './editor';
 import { marcarElemento } from './leitura';
-import { montarPainel, type DadosDoPainel } from './painel';
+import { montarPainel, type DadosDoPainel, type Filtros } from './painel';
 import { flutuar, montarPopover } from './popover';
+import { reverter, type Mudanca } from './registro';
 import { caminhoDasRevisoes, itensDoPainel, lerRevisoes, marcar, type Acao, type Marca, type Sugestao } from './sugestoes';
 import { perguntar, TIPO_DO_PAINEL, VistaDoPainel } from './vista';
 
@@ -31,7 +33,7 @@ export const revisoes: Modulo<Plugin> = {
   ativar(plugin) {
     const { app } = plugin;
     let ligado = true;
-    let filtro = '';
+    let filtros: Filtros = { tipo: '', estado: '' };
     let pedido = 0;
     let espera: ReturnType<typeof setTimeout> | undefined;
     let ultimo: DadosDoPainel | undefined;
@@ -81,12 +83,13 @@ export const revisoes: Modulo<Plugin> = {
     async function levantar(): Promise<DadosDoPainel> {
       const artigos: Artigo[] = [];
       for (const f of app.vault.getMarkdownFiles()) {
-        const titulo = () => tituloDe(f.path, app.metadataCache.getFileCache(f)?.frontmatter?.title);
+        const cabecalho = app.metadataCache.getFileCache(f)?.frontmatter;
+        const comum = { caminho: f.path, titulo: tituloDe(f.path, cabecalho?.title), draft: eRascunho(cabecalho?.draft) };
         try {
           const r = await revisoesDe(f.path);
-          if (r) artigos.push({ caminho: f.path, titulo: titulo(), itens: itensDoPainel(await textoDaNota(app, f), r) });
+          if (r) artigos.push({ ...comum, itens: itensDoPainel(await textoDaNota(app, f), r) });
         } catch (e) {
-          artigos.push({ caminho: f.path, titulo: titulo(), itens: [], aviso: (e as Error).message });
+          artigos.push({ ...comum, itens: [], aviso: (e as Error).message });
         }
       }
       return { artigos, ativo: app.workspace.getActiveFile()?.path ?? null };
@@ -102,22 +105,34 @@ export const revisoes: Modulo<Plugin> = {
     }
 
     function mostrar(vista: VistaDoPainel, dados: DadosDoPainel) {
-      const painel = montarPainel(vista.contentEl.ownerDocument, dados, filtro, expandidos, {
+      const painel = montarPainel(vista.contentEl.ownerDocument, dados, filtros, expandidos, {
         agir: (artigo, s, acao) => {
           const nota = app.vault.getFileByPath(artigo);
           if (nota) void agir(nota, s, acao);
         },
         ir: (artigo, s) => void ir(artigo, s),
-        filtrar: (tipo) => {
-          filtro = tipo;
+        filtrar: (novos) => {
+          filtros = novos;
           void redesenhar();
         },
-        alternar: (artigo, aberto) => void expandidos.set(artigo, aberto),
+        alternar: (chave, aberto) => void expandidos.set(chave, aberto),
       });
       const rolagem = vista.contentEl.scrollTop;
       vista.contentEl.textContent = '';
       vista.contentEl.appendChild(painel);
       vista.contentEl.scrollTop = rolagem;
+    }
+
+    /** Ctrl+Z (ou refazer) passou por um aceite: o revisoes.json acompanha o texto. */
+    async function desfazer(nota: TFile, { sugestao, de, para }: Mudanca) {
+      const caminho = caminhoDasRevisoes(nota.path);
+      if (!caminho || !ligado) return;
+      try {
+        await arquivosDaNota(app, nota, caminho).editarJson((json) => reverter(json, sugestao, de, para) ?? json);
+      } catch (e) {
+        new Notice(`meu-kit: o texto mudou, mas o revisoes.json não: ${(e as Error).message}`);
+      }
+      atualizar();
     }
 
     /** Refaz os contadores e os painéis. */
@@ -200,7 +215,7 @@ export const revisoes: Modulo<Plugin> = {
           if (nota) void agir(nota, marca.sugestao, acao);
         }),
     });
-    const extensoes = [editor.extensao];
+    const extensoes = [editor.extensao, extensaoDeDesfazer<TFile>((nota, mudanca) => void desfazer(nota, mudanca))];
     plugin.registerEditorExtension(extensoes);
 
     const leitura = plugin.registerMarkdownPostProcessor(async (el, ctx) => {
@@ -255,6 +270,10 @@ export const revisoes: Modulo<Plugin> = {
         arquivoMudou(f.path);
       }),
     );
+    // o front matter (título, draft) é lido depois da gravação do arquivo
+    plugin.registerEvent(app.metadataCache.on('changed', () => {
+      if (ligado) redesenharDepois();
+    }));
     // ao mover abas o Obsidian pode refazer o cabeçalho: o contador é reescrito sem reler nada
     plugin.registerEvent(
       app.workspace.on('layout-change', () => {

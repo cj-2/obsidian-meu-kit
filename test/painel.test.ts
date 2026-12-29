@@ -33,17 +33,54 @@ const dados: DadosDoPainel = {
   ],
 };
 
-function painel(filtro = '', d = dados, expandidos = new Map<string, boolean>()) {
+function painel(tipo = '', d = dados, expandidos = new Map<string, boolean>(), estado = '') {
   const feito: string[] = [];
-  const el = montarPainel(document, d, filtro, expandidos, {
+  const el = montarPainel(document, d, { tipo, estado }, expandidos, {
     agir: (artigo, s, a) => feito.push(`${artigo}:${s.id}:${a}`),
     ir: (artigo, s) => feito.push(`ir:${artigo}:${s.id}`),
-    filtrar: (t) => feito.push(`filtro:${t}`),
+    filtrar: (f) => feito.push(`filtro:${f.tipo}:${f.estado}`),
     alternar: (artigo, aberto) => feito.push(`alternar:${artigo}:${aberto}`),
   });
-  const grupos = () => [...el.querySelectorAll('details')];
+  const grupos = () => [...el.querySelectorAll<HTMLDetailsElement>('details.meu-kit-artigo')];
   return { el, feito, grupos, resumos: () => grupos().map((g) => g.querySelector('summary')!.textContent) };
 }
+
+const listas = (g: Element) => [...g.querySelectorAll<HTMLDetailsElement>('details.meu-kit-grupo')];
+const situacoes = (g: Element) => listas(g).map((l) => l.querySelector('summary')!.textContent);
+
+test('cada situação é um accordion; só "A corrigir" começa aberto', () => {
+  const { grupos } = painel();
+  assert.deepEqual(listas(grupos()[0]).map((l) => l.open), [true, false, false, false]);
+  assert.deepEqual(listas(grupos()[1]).map((l) => l.open), [true]);
+});
+
+test('o que foi aberto ou fechado numa situação é lembrado', () => {
+  const { grupos, feito } = painel('', dados, new Map([['b/index.md\naberta', false], ['b/index.md\naceita', true]]));
+  assert.deepEqual(listas(grupos()[0]).map((l) => l.open), [false, true, false, false]);
+  listas(grupos()[0])[2].querySelector('summary')!.click();
+  assert.deepEqual(feito, ['alternar:b/index.md\nresolvida:true']);
+});
+
+const comDraft: DadosDoPainel = { ...dados, artigos: dados.artigos.map((a) => (a.caminho === 'a/index.md' ? { ...a, draft: true } : a)) };
+
+test('draft ganha uma etiqueta ao lado do nome', () => {
+  const { grupos } = painel('', comDraft);
+  assert.deepEqual(grupos().map((g) => g.querySelector('summary .meu-kit-draft')?.textContent), [undefined, 'draft', undefined]);
+});
+
+test('filtra publicações ou drafts, sem mexer no total', () => {
+  const nomes = (estado: string) => painel('', comDraft, new Map(), estado).grupos().map((g) => g.dataset.caminho);
+  assert.deepEqual(nomes('drafts'), ['a/index.md']);
+  assert.deepEqual(nomes('publicacoes'), ['b/index.md', 'd/index.md']);
+  const { el, feito } = painel('', comDraft, new Map(), 'drafts');
+  assert.match(el.textContent!, /A corrigir: 2 no vault · 1 neste artigo/);
+  const seletor = el.querySelectorAll('select')[1];
+  assert.deepEqual([...seletor.options].map((o) => o.value), ['', 'publicacoes', 'drafts']);
+  assert.equal(seletor.value, 'drafts');
+  seletor.value = 'publicacoes';
+  seletor.dispatchEvent(new window.Event('change'));
+  assert.deepEqual(feito, ['filtro::publicacoes']);
+});
 
 test('agrupa por artigo, o aberto primeiro, com a contagem de cada um', () => {
   const { el, grupos, resumos } = painel();
@@ -55,10 +92,10 @@ test('agrupa por artigo, o aberto primeiro, com a contagem de cada um', () => {
 
 test('o artigo aberto mostra todos os status; os outros, só os erros', () => {
   const { grupos } = painel();
-  assert.deepEqual([...grupos()[0].querySelectorAll('h4')].map((h) => h.textContent), ['A corrigir (1)', 'Sugestão aceita (1)', 'Resolvida (1)', 'talvez (1)']);
+  assert.deepEqual(situacoes(grupos()[0]), ['A corrigir (1)', 'Sugestão aceita (1)', 'Resolvida (1)', 'talvez (1)']);
   assert.match(grupos()[0].textContent!, /ver s12/);
   assert.equal(grupos()[1].querySelectorAll('.meu-kit-sugestao').length, 1);
-  assert.equal(grupos()[1].querySelectorAll('h4').length, 0);
+  assert.deepEqual(situacoes(grupos()[1]), ['A corrigir (1)']);
 });
 
 test('os botões dizem de qual artigo são', () => {
@@ -96,7 +133,7 @@ test('filtra por tipo em todos os artigos', () => {
   assert.deepEqual([...seletor.options].map((o) => o.value), ['', 'crase', 'estilo', 'ortografia']);
   seletor.value = 'crase';
   seletor.dispatchEvent(new window.Event('change'));
-  assert.deepEqual(feito, ['filtro:crase']);
+  assert.deepEqual(feito, ['filtro:crase:']);
 });
 
 test('fora de um artigo diz que a nota não tem revisão e lista os demais', () => {

@@ -6,4 +6,8 @@ for (const nome of ['window', 'Window', 'document', 'navigator', 'Node', 'NodeFi
   Object.defineProperty(globalThis, nome, { value: nome === 'window' ? window : (window as any)[nome], configurable: true, writable: true });
 }
 
+// o jsdom não calcula layout; o CodeMirror pergunta mesmo assim
+window.Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+window.Range.prototype.getBoundingClientRect = () => new window.DOMRect();
+
 export const esperar = (ms = 20) => new Promise((r) => setTimeout(r, ms));

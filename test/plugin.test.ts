@@ -6,6 +6,7 @@ import Module from 'node:module';
 import { resolve } from 'node:path';
 import { EditorState, StateField } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
+import { history, redo, undo } from '@codemirror/commands';
 import { json, sugestao } from './apoio';
 
 const nota = { path: 'posts/a/index.md', name: 'index.md' };
@@ -43,7 +44,10 @@ const barraLateral: any = {
 };
 const selecoes: unknown[] = [];
 let aberta = nota; // a nota que está na única aba de edição
+let cm: EditorView | undefined; // o CodeMirror da aba, quando o teste precisa de um de verdade
+let focos = 0;
 const editor = {
+  get cm() { return cm; },
   getValue: () => arquivos[aberta.path],
   offsetToPos: (n: number) => ({ line: 0, ch: n }),
   replaceRange: (novo: string, de: { ch: number }, ate: { ch: number }) => {
@@ -51,7 +55,7 @@ const editor = {
   },
   setSelection: (de: { ch: number }, ate: { ch: number }) => selecoes.push([aberta.path, arquivos[aberta.path].slice(de.ch, ate.ch)]),
   scrollIntoView: () => {},
-  focus: () => {},
+  focus: () => void focos++,
 };
 let modo = 'source';
 let releituras = 0;
@@ -94,6 +98,7 @@ class Plugin {
         },
       }),
       getActiveFile: () => ativa,
+      getMostRecentLeaf: () => folhaDaNota,
       getLeavesOfType: (t: string) => (t === 'markdown' ? [folhaDaNota] : folhas),
       getRightLeaf: () => barraLateral,
       revealLeaf: async () => {},
@@ -111,7 +116,10 @@ class Plugin {
         process: async (p: string, fn: (d: string) => string) => (arquivos[p] = fn(arquivos[p])),
       },
     },
-    metadataCache: { getFileCache: (f: typeof nota) => (f === outra ? { frontmatter: { title: 'O outro' } } : null) },
+    metadataCache: {
+      on: () => ({}),
+      getFileCache: (f: typeof nota) => (f === outra ? { frontmatter: { title: 'O outro', draft: true } } : null),
+    },
   };
   registerInterval(id: number) { return id; }
   addStatusBarItem() { return document.body.appendChild(document.createElement('div')); }
@@ -214,6 +222,7 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   const botao = (nome: string) => [...painel().querySelectorAll('button')].find((b) => b.textContent === nome)!;
   assert.match(painel().textContent!, /2 no vault · 1 neste artigo/);
   assert.match(painel().textContent!, /O outro \(1\)/);
+  assert.equal(painel().querySelector('.meu-kit-draft')!.textContent, 'draft');
   botao('Aceitar').click();
   await esperar(100);
   assert.equal(arquivos[nota.path], 'fui na loja e à casa');
@@ -270,6 +279,47 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   assert.equal(modo, 'source');
   assert.equal(arquivos[nota.path], 'um demasiado aqui');
   assert.equal(status(0), 'aceita');
+
+  // aceitar com o editor de verdade: Ctrl+Z desfaz o texto e o registro; refazer reaplica os dois
+  aberta = ativa = nota;
+  modo = 'source';
+  arquivos[nota.path] = 'fui na loja';
+  arquivos['posts/a/revisoes.json'] = json([sugestao({ trecho: 'na loja', sugestao: 'à loja' })]);
+  const antesDeAceitar = arquivos['posts/a/revisoes.json'];
+  cm = new EditorView({
+    state: EditorState.create({
+      doc: arquivos[nota.path],
+      extensions: [history(), editorInfoField, editores[0] as never, EditorView.updateListener.of((u) => void (arquivos[nota.path] = u.state.doc.toString()))],
+    }),
+    parent: document.body,
+  });
+  comandos.get('recarregar-revisoes').checkCallback(false);
+  await esperar(100);
+  const focosAntes = focos;
+  botao('Aceitar').click();
+  await esperar(100);
+  assert.equal(arquivos[nota.path], 'fui à loja');
+  assert.equal(status(0), 'aceita');
+  assert.ok(focos > focosAntes, 'o foco vai para o editor, senão o Ctrl+Z cai no painel');
+  const comAceite = arquivos['posts/a/revisoes.json'];
+  undo(cm);
+  await esperar(100);
+  assert.equal(arquivos[nota.path], 'fui na loja');
+  assert.equal(arquivos['posts/a/revisoes.json'], antesDeAceitar);
+  redo(cm);
+  await esperar(100);
+  assert.equal(arquivos[nota.path], 'fui à loja');
+  assert.equal(arquivos['posts/a/revisoes.json'], comAceite);
+  undo(cm); // ida e volta sem esperar: as gravações saem na ordem
+  redo(cm);
+  await esperar(100);
+  assert.equal(arquivos['posts/a/revisoes.json'], comAceite);
+  cm.dispatch({ changes: { from: 0, insert: 'eu ' }, userEvent: 'input.type' });
+  undo(cm); // desfaz só a digitação
+  await esperar(100);
+  assert.equal(arquivos['posts/a/revisoes.json'], comAceite);
+  cm.destroy();
+  cm = undefined;
 
   await plugin.alternarModulo('revisoes', false);
   assert.equal(leitores.length, 0);

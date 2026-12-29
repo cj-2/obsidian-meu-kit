@@ -1,5 +1,7 @@
+import type { EditorView } from '@codemirror/view';
 import { MarkdownView, type App, type TFile, type WorkspaceLeaf } from 'obsidian';
 import type { Arquivos } from './acoes';
+import { aplicar } from './desfazer';
 
 const comLF = (texto: string) => texto.replace(/\r\n/g, '\n');
 
@@ -7,7 +9,10 @@ function folhaDa(app: App, nota: TFile): (WorkspaceLeaf & { view: MarkdownView }
   const folhas = app.workspace
     .getLeavesOfType('markdown')
     .filter((f): f is WorkspaceLeaf & { view: MarkdownView } => f.view instanceof MarkdownView && f.view.file?.path === nota.path);
-  return folhas.find((f) => f.view.getMode() === 'source') ?? folhas[0];
+  // com a nota em mais de uma aba, a usada por último: é nela que o Ctrl+Z vai ser apertado
+  const emEdicao = folhas.filter((f) => f.view.getMode() === 'source');
+  const recente = app.workspace.getMostRecentLeaf();
+  return emEdicao.find((f) => f === recente) ?? emEdicao[0] ?? folhas[0];
 }
 
 /** O texto como está agora: o do editor, se a nota estiver aberta. */
@@ -44,17 +49,30 @@ export async function irAoTrecho(app: App, nota: TFile, de: number, ate: number)
   editor.focus();
 }
 
+// as gravações saem na ordem em que foram pedidas (aceitar, desfazer, refazer em seguida)
+let fila: Promise<unknown> = Promise.resolve();
+function naFila<T>(fazer: () => Promise<T>): Promise<T> {
+  const feito = fila.then(fazer);
+  fila = feito.catch(() => {});
+  return feito;
+}
+
 export function arquivosDaNota(app: App, nota: TFile, caminhoJson: string): Arquivos {
   return {
     lerTexto: () => textoDaNota(app, nota),
     // sempre pelo editor, para a troca entrar no desfazer (Ctrl+Z)
-    trocar: async (esperado, e) => {
+    trocar: async (esperado, e, mudanca) => {
       const editor = await editorDa(app, nota);
       if (!editor || comLF(editor.getValue()) !== esperado) return false;
-      editor.replaceRange(e.texto, editor.offsetToPos(e.de), editor.offsetToPos(e.ate));
+      const cm = (editor as unknown as { cm?: EditorView }).cm;
+      // sem o CodeMirror à mão a troca é feita, mas o desfazer não alcança o revisoes.json
+      if (cm) aplicar(cm, e, nota, mudanca);
+      else editor.replaceRange(e.texto, editor.offsetToPos(e.de), editor.offsetToPos(e.ate));
+      // vindo do painel, o foco estaria na barra lateral e o Ctrl+Z não chegaria ao texto
+      editor.focus();
       return true;
     },
-    lerJson: () => app.vault.adapter.read(caminhoJson),
-    editarJson: async (fn) => void (await app.vault.adapter.process(caminhoJson, fn)),
+    lerJson: () => naFila(() => app.vault.adapter.read(caminhoJson)),
+    editarJson: (fn) => naFila(async () => void (await app.vault.adapter.process(caminhoJson, fn))),
   };
 }

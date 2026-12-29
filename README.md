@@ -30,21 +30,23 @@ Abra o `index.md` de uma publicação que tenha `revisoes.json` ao lado (formato
 
 - Os trechos das sugestões **abertas** ficam sublinhados (fonte, live preview e leitura). Se o trecho sumiu do texto, a sugestão não aparece: a próxima `/revisar` a fecha.
 - Passe o mouse (no celular, toque no modo de leitura): o cabeçalho **meu-kit · Revisões** (para não confundir com outros corretores), tipo, motivo, nota da 2ª leitura e os botões.
-  - **Aceitar** troca o trecho no editor (Ctrl+Z desfaz) e grava `aceita` com a data. No modo de leitura, a nota passa para o modo de edição.
+  - **Aceitar** troca o trecho no editor e grava `aceita` com a data. **Ctrl+Z** desfaz os dois; refazer (Ctrl+Y ou Ctrl+Shift+Z) reaplica os dois. No modo de leitura, a nota passa para o modo de edição.
   - **Descartar** grava `descartada`, sem mexer no texto.
 - Se a troca cortaria marcação ou quebra de linha, se o trecho está no meio de uma palavra ou se a sugestão já parece aplicada, uma janela mostra o **antes e o depois** e pede confirmação.
 - Sublinhado **cinza** (trecho repetido sem `ocorrencia`): nada é gravado.
 - **Contador** na aba do painel, na barra lateral direita: `artigo aberto/vault` (ex.: `11/43`), ou só o total fora de um artigo; some quando não há erros. "Erro" é sugestão aberta cujo trecho está no texto. A aba é criada quando o Obsidian abre, sem tomar o foco.
   - O mesmo número aparece na **barra de status**, embaixo à direita (`11/43 a corrigir`); clicar nele abre o painel. No celular o Obsidian não tem essa barra.
-- **Painel** (clique na aba ou use o comando **Abrir painel de revisões**): um grupo por artigo, com a contagem. O artigo aberto vem primeiro, com todas as situações e **Reabrir**; os outros mostram só os erros. Há filtro por tipo.
+- **Painel** (clique na aba ou use o comando **Abrir painel de revisões**): um grupo por artigo, com a contagem. O artigo aberto vem primeiro, com todas as situações e **Reabrir**; os outros mostram só os erros. Há filtro por tipo e por **publicações ou drafts**.
+  - Publicações e situações são accordions: começam abertos o artigo aberto e "A corrigir"; aceitas, descartadas e resolvidas começam fechadas. O que você abrir ou fechar fica assim até reiniciar o Obsidian.
+  - Publicação com `draft: true` no front matter ganha a etiqueta **draft**.
   - **Clicar num erro** (no trecho riscado → sugestão) abre o artigo no modo de edição com o trecho selecionado.
   - Aceitar um erro de outro artigo também abre o artigo, para a troca entrar no desfazer.
   - Reabrir uma aceita não desfaz o texto, e sem o trecho ela não aparece.
-- Ctrl+Z desfaz só o texto: o JSON continua `aceita` até você reabrir.
+- O desfazer só alcança o JSON enquanto a aba de edição guarda o histórico. Depois de fechar a aba ou abrir outra nota nela, ou em modo de leitura, não há o que desfazer: use **Reabrir** (que não mexe no texto). Ctrl+Z de qualquer outra edição não toca no JSON; **Descartar** e **Reabrir** não entram no desfazer.
 - Arquivo inválido ou com `versao` diferente de 2: o plugin avisa e não grava.
 - Comando **Recarregar revisões** se o arquivo mudar fora do Obsidian e as marcas não atualizarem.
 
-Mais em [docs/03-revisao-formato-2.md](docs/03-revisao-formato-2.md) e [docs/04-contador-e-painel.md](docs/04-contador-e-painel.md).
+Mais em [docs/03-revisao-formato-2.md](docs/03-revisao-formato-2.md) e [docs/04-contador-e-painel.md](docs/04-contador-e-painel.md), [docs/05-desfazer-o-aceite.md](docs/05-desfazer-o-aceite.md).
 
 ## Desenvolver
 

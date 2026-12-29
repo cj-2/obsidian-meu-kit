@@ -4,3 +4,4 @@
 - Só conferível lá: aparência, posição do popover, hover no live preview, `getSectionInfo` no modo de leitura, painel lateral (foco, filtro, atualização), janela de confirmação, passagem da leitura para a edição, Ctrl+Z, ligar e desligar o módulo, celular.
 - Confirmação e trecho repetido: nenhuma publicação atual tem o caso; só dados fictícios.
 - Versão 0.3.0 ([roteiro](../../specs/003-contador-e-painel/quickstart.md)): o selo na aba (`tabHeaderEl` não é documentado), a criação da aba na carga, abas adiadas, ir ao trecho (seleção e rolagem), os eventos do vault para `.json` e o desempenho com o vault real.
+- Versão 0.5.0 ([roteiro](../../specs/004-accordion-drafts-desfazer/quickstart.md)): desfazer e refazer com o histórico do Obsidian (teclas, menu, tabela no live preview, mesma nota em duas abas, arquivo alterado por fora), foco depois de aceitar pelo painel, e a aparência dos accordions e da etiqueta.

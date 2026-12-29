@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dataLocal, mudarStatus } from '../src/features/revisoes/registro';
+import { dataLocal, mudarStatus, reverter } from '../src/features/revisoes/registro';
 import { json, sugestao } from './apoio';
 
 const s = sugestao({ trecho: 'na loja', sugestao: 'à loja' });
@@ -38,4 +38,16 @@ test('não grava se a versão, a sugestão ou o status não são os esperados', 
 
 test('a data é a local, sem hora', () => {
   assert.equal(dataLocal(new Date(2026, 0, 5, 23, 59)), '2026-01-05');
+});
+
+test('reverter leva de um estado ao outro, e não faz nada se o arquivo já está lá', () => {
+  const aberta = { status: 'aberta', status_em: null };
+  const aceita = { status: 'aceita', status_em: '2026-05-05' };
+  const original = json([s, outra]);
+  const comAceite = mudarStatus(original, s, ['aberta'], 'aceita', '2026-05-05');
+  assert.equal(reverter(comAceite, s, aceita, aberta), original);
+  assert.equal(reverter(original, s, aberta, aceita), comAceite);
+  assert.equal(reverter(original, s, aceita, aberta), null);
+  const resolvida = original.replace('"status": "aberta"', '"status": "resolvida"');
+  assert.throws(() => reverter(resolvida, s, aceita, aberta), /resolvida/);
 });

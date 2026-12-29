@@ -36,6 +36,22 @@ test('aceitar troca o texto e só depois grava aceita com a data de hoje', async
   assert.deepEqual(ordem, ['texto', 'json']);
 });
 
+test('o aceite conta ao editor o que desfazer: o estado de antes e o que vai ser gravado', async () => {
+  const { arquivos, gravada } = fake('fui na loja');
+  const trocar = arquivos.trocar;
+  let recebida: unknown;
+  arquivos.trocar = (esperado, e, m) => {
+    recebida = m;
+    return trocar(esperado, e, m);
+  };
+  await aceitar(arquivos, s, nunca);
+  assert.deepEqual(recebida, {
+    sugestao: s,
+    de: { status: 'aberta', status_em: null },
+    para: { status: 'aceita', status_em: gravada().status_em },
+  });
+});
+
 test('descartar grava sem tocar no texto; reabrir volta a aberta sem data', async () => {
   const { estado, arquivos, gravada } = fake('fui na loja');
   assert.equal((await descartar(arquivos, s)).ok, true);

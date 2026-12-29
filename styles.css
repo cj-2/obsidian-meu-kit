@@ -45,5 +45,17 @@
 }
 .meu-kit-artigo > summary { cursor: pointer; font-weight: var(--font-semibold); margin: var(--size-4-2) 0; }
 .meu-kit-barra[hidden] { display: none; }
+.meu-kit-filtros { display: flex; flex-wrap: wrap; gap: var(--size-4-2); }
+.meu-kit-grupo { margin-left: var(--size-4-3); }
+.meu-kit-grupo > summary { cursor: pointer; color: var(--text-muted); margin: var(--size-4-1) 0; }
+.meu-kit-draft {
+  margin-left: var(--size-4-2);
+  padding: 0 var(--size-4-1);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: normal;
+}
 .meu-kit-ir { cursor: pointer; }
 .meu-kit-ir:hover { background: var(--background-modifier-hover); }

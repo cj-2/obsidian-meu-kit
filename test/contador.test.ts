@@ -1,7 +1,7 @@
 import './dom';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abertas, contagem, mostrarContador, mostrarNaBarra, tituloDe } from '../src/features/revisoes/contador';
+import { abertas, contagem, eRascunho, mostrarContador, mostrarNaBarra, tituloDe } from '../src/features/revisoes/contador';
 import type { Artigo } from '../src/features/revisoes/contador';
 import { itensDoPainel, lerRevisoes } from '../src/features/revisoes/sugestoes';
 import { json, sugestao } from './apoio';
@@ -55,4 +55,11 @@ test('o título vem do frontmatter; sem ele, da pasta da publicação', () => {
   assert.equal(tituloDe('posts/0001-a/index.md', 'Título'), 'Título');
   assert.equal(tituloDe('posts/0001-a/index.md', undefined), '0001-a');
   assert.equal(tituloDe('index.md', '  '), 'index.md');
+});
+
+test('rascunho é o draft: true do Hugo', () => {
+  assert.equal(eRascunho(true), true);
+  assert.equal(eRascunho('true'), true);
+  assert.equal(eRascunho(false), false);
+  assert.equal(eRascunho(undefined), false);
 });

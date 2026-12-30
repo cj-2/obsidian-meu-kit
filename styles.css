@@ -14,9 +14,17 @@
   border-radius: var(--radius-m);
   box-shadow: var(--shadow-s);
 }
-.meu-kit-popover { max-width: 320px; max-height: 50vh; overflow: auto; padding: var(--size-4-2); font-size: var(--font-ui-small); }
+.meu-kit-popover { max-width: 320px; max-height: 50vh; overflow: auto; padding: var(--size-4-2); font-size: var(--font-ui-small); background-color: var(--background-primary); color: var(--text-normal); }
+/* o invólucro do hover é do CodeMirror, cujo tema base o pinta de claro em qualquer tema do Obsidian */
+.cm-tooltip.cm-tooltip:has(> .meu-kit-popover) {
+  background-color: var(--background-primary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
 .meu-kit-sugestao + .meu-kit-sugestao { border-top: 1px solid var(--background-modifier-border); margin-top: var(--size-4-2); padding-top: var(--size-4-2); }
-.meu-kit-origem { color: var(--text-faint); font-size: var(--font-ui-smaller); border-bottom: 1px solid var(--background-modifier-border); margin-bottom: var(--size-4-2); padding-bottom: var(--size-4-1); }
+.meu-kit-origem { color: var(--text-muted); font-size: var(--font-ui-smaller); border-bottom: 1px solid var(--background-modifier-border); margin-bottom: var(--size-4-2); padding-bottom: var(--size-4-1); }
 .meu-kit-popover p { margin: var(--size-4-1) 0; }
 .meu-kit-tipo { color: var(--text-accent); margin-right: var(--size-4-2); }
 .meu-kit-trecho, .meu-kit-conferencia { color: var(--text-muted); }
@@ -71,7 +79,8 @@
 .meu-kit-carrossel-legenda { margin: var(--size-4-2) 0 0; color: var(--text-muted); font-size: var(--font-ui-small); font-style: italic; text-align: center; }
 .meu-kit-carrossel-ausente { width: 100%; padding: var(--size-4-12) var(--size-4-4); box-sizing: border-box; border: 1px dashed var(--background-modifier-border); border-radius: var(--radius-m); color: var(--text-warning); text-align: center; }
 .meu-kit-carrossel button.meu-kit-carrossel-anterior,
-.meu-kit-carrossel button.meu-kit-carrossel-proxima { position: absolute; top: 50%; width: 2.5rem; height: 2.5rem; margin-top: -1.25rem; padding: 0; border: 1px solid var(--background-modifier-border); border-radius: 50%; background: var(--background-primary); color: var(--text-normal); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.meu-kit-carrossel button.meu-kit-carrossel-proxima { position: absolute; top: 50%; width: 2.5rem; height: 2.5rem; margin-top: -1.25rem; display: grid; place-items: center; padding: 0; border: 1px solid var(--background-modifier-border); border-radius: 50%; background: var(--background-primary); color: var(--text-normal); line-height: 0; cursor: pointer; }
+.meu-kit-carrossel button svg { display: block; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .meu-kit-carrossel button.meu-kit-carrossel-anterior { left: 0.75rem; }
 .meu-kit-carrossel button.meu-kit-carrossel-proxima { right: 0.75rem; }
 .meu-kit-carrossel button:hover:not(:disabled) { color: var(--text-accent); }

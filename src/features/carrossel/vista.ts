@@ -10,8 +10,20 @@ function criar<K extends keyof HTMLElementTagNameMap>(pai: HTMLElement, tag: K, 
   return pai.appendChild(el);
 }
 
-function botao(pai: HTMLElement, classe: string, rotulo: string, texto: string, clicar: () => void) {
-  const b = criar(pai, 'button', classe, texto);
+// as mesmas setas do blog: desenhadas, para ficarem no centro qualquer que seja a fonte do tema
+const SETA = { esquerda: 'M15.5 5l-7 7 7 7', direita: 'M8.5 5l7 7-7 7' };
+
+function seta(botao: HTMLElement, caminho: string) {
+  const SVG = 'http://www.w3.org/2000/svg';
+  const svg = botao.appendChild(botao.ownerDocument.createElementNS(SVG, 'svg'));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.appendChild(botao.ownerDocument.createElementNS(SVG, 'path')).setAttribute('d', caminho);
+}
+
+function botao(pai: HTMLElement, classe: string, rotulo: string, clicar: () => void) {
+  const b = criar(pai, 'button', classe);
   b.type = 'button';
   b.setAttribute('aria-label', rotulo);
   b.addEventListener('click', clicar);
@@ -51,10 +63,12 @@ export function montarCarrossel(doc: Document, { titulo, imagens }: Carrossel, r
   if (total < 2) return raiz;
 
   let atual = 0;
-  const anterior = botao(cena, 'meu-kit-carrossel-anterior', 'Imagem anterior', '‹', () => ir(atual - 1));
-  const proxima = botao(cena, 'meu-kit-carrossel-proxima', 'Próxima imagem', '›', () => ir(atual + 1));
+  const anterior = botao(cena, 'meu-kit-carrossel-anterior', 'Imagem anterior', () => ir(atual - 1));
+  const proxima = botao(cena, 'meu-kit-carrossel-proxima', 'Próxima imagem', () => ir(atual + 1));
+  seta(anterior, SETA.esquerda);
+  seta(proxima, SETA.direita);
   const rodape = criar(raiz, 'div', 'meu-kit-carrossel-bolinhas');
-  const bolinhas = imagens.map((_, i) => botao(rodape, 'meu-kit-carrossel-bolinha', `Ir para a imagem ${i + 1} de ${total}`, '', () => ir(i)));
+  const bolinhas = imagens.map((_, i) => botao(rodape, 'meu-kit-carrossel-bolinha', `Ir para a imagem ${i + 1} de ${total}`, () => ir(i)));
   const aviso = criar(raiz, 'div', 'meu-kit-carrossel-aviso');
   aviso.setAttribute('aria-live', 'polite');
 

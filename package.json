@@ -1,6 +1,6 @@
 {
   "name": "obsidian-meu-kit",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "Kit pessoal de modificações do Obsidian, em módulos.",
   "scripts": {

@@ -32,6 +32,16 @@ test('setas e bolinhas andam e param nas pontas', () => {
   assert.equal(atual(), 1);
 });
 
+test('as setas são desenhadas em SVG, não em letra da fonte', () => {
+  const el = montar('![1](a.png)\n![2](b.png)');
+  for (const classe of ['meu-kit-carrossel-anterior', 'meu-kit-carrossel-proxima']) {
+    const b = botao(el, classe);
+    assert.equal(b.textContent, '');
+    assert.equal(b.querySelector('svg')!.getAttribute('aria-hidden'), 'true');
+    assert.ok(b.getAttribute('aria-label'));
+  }
+});
+
 test('uma imagem só: sem setas nem bolinhas', () => {
   assert.equal(montar('![1](a.png)').querySelectorAll('button').length, 0);
 });

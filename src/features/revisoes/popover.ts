@@ -1,5 +1,5 @@
 import type { Confirmacao } from './edicao';
-import { acoesDe, selo, type Acao, type Marca, type Sugestao } from './sugestoes';
+import { acoesDe, categoriaDe, selo, type Acao, type Marca, type Sugestao } from './sugestoes';
 
 export function criar<K extends keyof HTMLElementTagNameMap>(pai: HTMLElement, tag: K, classe = '', texto = ''): HTMLElementTagNameMap[K] {
   const el = pai.ownerDocument.createElement(tag);
@@ -21,6 +21,7 @@ export function botao(pai: HTMLElement, texto: string, clicar: () => void): HTML
 export function descrever(pai: HTMLElement, s: Sugestao, bloqueio: string | undefined, agir: (acao: Acao) => void): HTMLElement {
   const item = criar(pai, 'div', 'meu-kit-sugestao');
   if (s.tipo) criar(item, 'span', 'meu-kit-tipo', s.tipo);
+  if (categoriaDe(s) === 'melhoria') criar(item, 'span', 'meu-kit-categoria', 'melhoria');
   if (selo(s)) criar(item, 'span', 'meu-kit-selo', selo(s));
   const troca = criar(item, 'p');
   criar(troca, 'del', 'meu-kit-trecho', s.trecho);

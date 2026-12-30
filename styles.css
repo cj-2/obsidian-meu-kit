@@ -5,6 +5,8 @@
   text-underline-offset: 3px;
   cursor: help;
 }
+/* antes da bloqueada: a cor dela vale também para melhoria */
+.meu-kit-revisao-melhoria { text-decoration: underline dotted var(--text-muted); }
 .meu-kit-revisao-bloqueada { text-decoration-color: var(--text-muted); }
 .meu-kit-flutuante {
   position: fixed;
@@ -32,6 +34,7 @@
 .meu-kit-opcoes { display: flex; flex-direction: column; gap: var(--size-4-1); }
 .meu-kit-opcoes button { height: auto; white-space: normal; text-align: left; }
 .meu-kit-selo { color: var(--text-muted); font-style: italic; }
+.meu-kit-categoria { margin-right: var(--size-4-2); padding: 0 var(--size-4-1); border: 1px dotted var(--text-muted); border-radius: var(--radius-s); color: var(--text-muted); font-size: var(--font-ui-smaller); }
 .meu-kit-nota { color: var(--text-muted); }
 .meu-kit-painel { font-size: var(--font-ui-small); user-select: text; }
 .meu-kit-fechada { opacity: 0.65; }

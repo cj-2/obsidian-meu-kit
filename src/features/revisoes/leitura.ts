@@ -1,4 +1,4 @@
-import { ocorrencias, type Marca } from './sugestoes';
+import { classesDaMarca, ocorrencias, type Marca } from './sugestoes';
 import { normalizar, planificar } from './texto';
 
 export interface Secao {
@@ -30,7 +30,7 @@ function textoDe(el: HTMLElement): { texto: string; origem: [Text, number][] } {
 }
 
 /** Embrulha [inicio, fim) do texto visível em <mark>, nó por nó. */
-function embrulhar(el: HTMLElement, inicio: number, fim: number): HTMLElement[] {
+function embrulhar(el: HTMLElement, inicio: number, fim: number, classes: string): HTMLElement[] {
   const { origem } = textoDe(el);
   const faixas = new Map<Text, [number, number]>();
   for (const [no, i] of origem.slice(inicio, fim)) faixas.set(no, [faixas.get(no)?.[0] ?? i, i + 1]);
@@ -38,7 +38,7 @@ function embrulhar(el: HTMLElement, inicio: number, fim: number): HTMLElement[] 
     const meio = de > 0 ? no.splitText(de) : no;
     if (ate - de < meio.length) meio.splitText(ate - de);
     const marca = el.ownerDocument.createElement('mark');
-    marca.className = 'meu-kit-revisao';
+    marca.className = classes;
     meio.replaceWith(marca);
     marca.appendChild(meio);
     return marca;
@@ -63,7 +63,7 @@ export function marcarElemento(el: HTMLElement, markdown: string, secao: Secao, 
     const noHtml = ocorrencias(textoDe(el).texto, trecho);
     const inicio = noHtml[naSecao.indexOf(marca.inicio)];
     if (noHtml.length !== naSecao.length || inicio === undefined) continue;
-    const elementos = embrulhar(el, inicio, inicio + trecho.length);
+    const elementos = embrulhar(el, inicio, inicio + trecho.length, classesDaMarca(marca));
     resultado.push({ marca, elementos });
   }
   return resultado;

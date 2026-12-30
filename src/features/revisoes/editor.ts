@@ -1,6 +1,6 @@
 import { StateEffect, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, hoverTooltip, ViewPlugin, type DecorationSet, type Tooltip, type ViewUpdate } from '@codemirror/view';
-import type { Marca } from './sugestoes';
+import { classesDaMarca, type Marca } from './sugestoes';
 
 export interface Fonte {
   marcas(texto: string, view: EditorView): Promise<Marca[]>;
@@ -45,7 +45,7 @@ export function extensaoDeRevisao(fonte: Fonte) {
         this.marcas = marcas;
         this.decoracoes = Decoration.set(
           marcas.map((m) =>
-            Decoration.mark({ class: m.bloqueio ? 'meu-kit-revisao meu-kit-revisao-bloqueada' : 'meu-kit-revisao' }).range(m.de, m.ate),
+            Decoration.mark({ class: classesDaMarca(m) }).range(m.de, m.ate),
           ),
           true,
         );

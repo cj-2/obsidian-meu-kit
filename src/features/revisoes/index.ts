@@ -33,7 +33,7 @@ export const revisoes: Modulo<Plugin> = {
   ativar(plugin) {
     const { app } = plugin;
     let ligado = true;
-    let filtros: Filtros = { tipo: '', estado: '' };
+    let filtros: Filtros = { tipo: '', estado: '', categoria: '' };
     let pedido = 0;
     let espera: ReturnType<typeof setTimeout> | undefined;
     let ultimo: DadosDoPainel | undefined;

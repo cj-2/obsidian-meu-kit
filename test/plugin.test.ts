@@ -200,7 +200,7 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   assert.equal(contador(), '1/2');
   // o mesmo número na barra de status, embaixo
   const barra = () => document.querySelector<HTMLElement>('.meu-kit-barra')!;
-  assert.equal(barra().textContent, '1/2 a corrigir');
+  assert.equal(barra().textContent, 'Abertos aqui: 1 erro | no vault: 2');
 
   // o JSON muda por fora, sem evento do vault: a conferência periódica percebe
   const original = arquivos['posts/b/revisoes.json'];
@@ -219,7 +219,7 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   folhas.splice(0);
   eventos.get('vault:modify')!({ path: 'posts/b/revisoes.json' });
   await esperar(100);
-  assert.equal(barra().textContent, '1/2 a corrigir');
+  assert.equal(barra().textContent, 'Abertos aqui: 1 erro | no vault: 2');
   barra().click();
   await esperar(100);
   assert.equal(folhas.length, 1);
@@ -229,8 +229,8 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   await esperar(100);
   const painel = () => barraLateral.view.contentEl as HTMLElement;
   const botao = (nome: string) => [...painel().querySelectorAll('button')].find((b) => b.textContent === nome)!;
-  assert.match(painel().textContent!, /2 no vault · 1 neste artigo/);
-  assert.match(painel().textContent!, /O outro \(1\)/);
+  assert.match(painel().textContent!, /Abertos no vault: 2 errosAbertos neste artigo: 1 erro/);
+  assert.match(painel().textContent!, /O outro \(1 erro\)/);
   assert.equal(painel().querySelector('.meu-kit-draft')!.textContent, 'draft');
   botao('Aceitar').click();
   await esperar(100);

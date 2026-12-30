@@ -1,6 +1,6 @@
-import { abertas, contagem, type Artigo } from './contador';
+import { abertas, contagem, porExtenso, type Artigo } from './contador';
 import { criar, descrever } from './popover';
-import { rotuloDoStatus, ROTULOS, type Acao, type Sugestao } from './sugestoes';
+import { categoriaDe, rotuloDoStatus, ROTULOS, type Acao, type Categoria, type Item, type Sugestao } from './sugestoes';
 
 export interface DadosDoPainel {
   /** Todas as publicações com revisoes.json. */
@@ -12,6 +12,7 @@ export interface DadosDoPainel {
 export interface Filtros {
   tipo: string;
   estado: '' | 'publicacoes' | 'drafts';
+  categoria: '' | Categoria;
 }
 
 export interface GestosDoPainel {
@@ -24,14 +25,15 @@ export interface GestosDoPainel {
 export function montarPainel(
   doc: Document,
   { artigos, ativo }: DadosDoPainel,
-  { tipo, estado }: { tipo: string; estado: string },
+  { tipo, estado, categoria }: { tipo: string; estado: string; categoria: string },
   expandidos: ReadonlyMap<string, boolean>,
   gestos: GestosDoPainel,
 ): HTMLElement {
   const caixa = doc.createElement('div');
   caixa.className = 'meu-kit-painel';
   const { noVault, noArtigo } = contagem(artigos, ativo);
-  criar(caixa, 'p', '', `A corrigir: ${noVault} no vault${noArtigo === null ? '' : ` · ${noArtigo} neste artigo`}`);
+  criar(caixa, 'p', '', `Abertos no vault: ${porExtenso(noVault)}`);
+  if (noArtigo) criar(caixa, 'p', '', `Abertos neste artigo: ${porExtenso(noArtigo)}`);
   if (ativo && !artigos.some((a) => a.caminho === ativo)) criar(caixa, 'p', 'meu-kit-nota', 'Esta nota não tem revisão.');
 
   const tipos = [...new Set(artigos.flatMap((a) => a.itens.map((i) => i.sugestao.tipo ?? '')).filter(Boolean))].sort((a, b) =>
@@ -39,6 +41,8 @@ export function montarPainel(
   );
   const escolhido = tipos.includes(tipo) ? tipo : '';
   const estadoEscolhido = estado === 'publicacoes' || estado === 'drafts' ? estado : '';
+  const categoriaEscolhida = categoria === 'erro' || categoria === 'melhoria' ? categoria : '';
+  const escolhas: Filtros = { tipo: escolhido, estado: estadoEscolhido, categoria: categoriaEscolhida };
   const filtros = criar(caixa, 'div', 'meu-kit-filtros');
   const seletor = (opcoes: string[][], valor: string, mudar: (v: string) => void) => {
     const el = criar(filtros, 'select', 'dropdown');
@@ -46,11 +50,14 @@ export function montarPainel(
     el.value = valor;
     el.addEventListener('change', () => mudar(el.value));
   };
-  seletor([['', 'Todos os tipos'], ...tipos.map((t) => [t, t])], escolhido, (v) => gestos.filtrar({ tipo: v, estado: estadoEscolhido }));
+  seletor([['', 'Todos os tipos'], ...tipos.map((t) => [t, t])], escolhido, (v) => gestos.filtrar({ ...escolhas, tipo: v }));
   seletor(
     [['', 'Publicações e drafts'], ['publicacoes', 'Só publicações'], ['drafts', 'Só drafts']],
     estadoEscolhido,
-    (v) => gestos.filtrar({ tipo: escolhido, estado: v as Filtros['estado'] }),
+    (v) => gestos.filtrar({ ...escolhas, estado: v as Filtros['estado'] }),
+  );
+  seletor([['', 'Todas as categorias'], ['erro', 'Erros'], ['melhoria', 'Melhorias']], categoriaEscolhida, (v) =>
+    gestos.filtrar({ ...escolhas, categoria: v as Filtros['categoria'] }),
   );
 
   /** Accordion que volta como o dono deixou. */
@@ -71,31 +78,43 @@ export function montarPainel(
   for (const artigo of emOrdem) {
     if (estadoEscolhido && Boolean(artigo.draft) !== (estadoEscolhido === 'drafts')) continue;
     const eOAtivo = artigo.caminho === ativo;
-    const doTipo = { ...artigo, itens: artigo.itens.filter((i) => !escolhido || i.sugestao.tipo === escolhido) };
-    if (!eOAtivo && !artigo.aviso && !abertas(doTipo)) continue;
+    const passa = ({ sugestao }: Item) =>
+      (!escolhido || sugestao.tipo === escolhido) && (!categoriaEscolhida || categoriaDe(sugestao) === categoriaEscolhida);
+    const filtrado = { ...artigo, itens: artigo.itens.filter(passa) };
+    const faltam = abertas(filtrado);
+    if (!eOAtivo && !artigo.aviso && !faltam.erros && !faltam.melhorias) continue;
     grupos++;
 
-    const titulo = artigo.aviso ? artigo.titulo : `${artigo.titulo} (${abertas(doTipo)})`;
+    const titulo = artigo.aviso ? artigo.titulo : `${artigo.titulo} (${porExtenso(faltam)})`;
     const grupo = sanfona(caixa, 'meu-kit-artigo', artigo.caminho, eOAtivo, titulo);
     grupo.dataset.caminho = artigo.caminho;
     if (artigo.draft) criar(grupo.querySelector('summary')!, 'span', 'meu-kit-draft', 'draft');
     if (artigo.aviso) criar(grupo, 'p', 'meu-kit-bloqueio', artigo.aviso);
 
-    // o artigo aberto mostra tudo, separado por status; os outros, só os erros
-    const status = eOAtivo ? [...new Set([...Object.keys(ROTULOS), ...doTipo.itens.map((i) => i.sugestao.status ?? '')])] : ['aberta'];
+    // o artigo aberto mostra tudo, separado por status; os outros, só as abertas
+    const status = eOAtivo ? [...new Set([...Object.keys(ROTULOS), ...filtrado.itens.map((i) => i.sugestao.status ?? '')])] : ['aberta'];
     for (const s of status) {
-      const doGrupo = doTipo.itens.filter((i) => (i.sugestao.status ?? '') === s);
-      if (!doGrupo.length) continue;
-      // só o que falta corrigir começa aberto
-      const lista = sanfona(grupo, 'meu-kit-grupo', `${artigo.caminho}\n${s}`, s === 'aberta', `${rotuloDoStatus(s)} (${doGrupo.length})`);
-      for (const { sugestao, marca } of doGrupo) {
-        const item = descrever(lista, sugestao, marca?.bloqueio, (acao) => gestos.agir(artigo.caminho, sugestao, acao));
-        item.classList.toggle('meu-kit-fechada', s !== 'aberta');
-        if (marca) virarLink(item.querySelector('del')!.parentElement!, () => gestos.ir(artigo.caminho, sugestao));
+      const doStatus = filtrado.itens.filter((i) => (i.sugestao.status ?? '') === s);
+      // as abertas se dividem em erros e melhorias; só os erros começam abertos
+      const partes =
+        s === 'aberta'
+          ? [
+              { chave: s, nome: 'Erros', aberto: true, itens: doStatus.filter((i) => categoriaDe(i.sugestao) === 'erro') },
+              { chave: 'melhoria', nome: 'Melhorias', aberto: false, itens: doStatus.filter((i) => categoriaDe(i.sugestao) === 'melhoria') },
+            ]
+          : [{ chave: s, nome: rotuloDoStatus(s), aberto: false, itens: doStatus }];
+      for (const { chave, nome, aberto, itens } of partes) {
+        if (!itens.length) continue;
+        const lista = sanfona(grupo, 'meu-kit-grupo', `${artigo.caminho}\n${chave}`, aberto, `${nome} (${itens.length})`);
+        for (const { sugestao, marca } of itens) {
+          const item = descrever(lista, sugestao, marca?.bloqueio, (acao) => gestos.agir(artigo.caminho, sugestao, acao));
+          item.classList.toggle('meu-kit-fechada', s !== 'aberta');
+          if (marca) virarLink(item.querySelector('del')!.parentElement!, () => gestos.ir(artigo.caminho, sugestao));
+        }
       }
     }
   }
-  if (!grupos) criar(caixa, 'p', 'meu-kit-nota', 'Nenhum artigo com erros.');
+  if (!grupos) criar(caixa, 'p', 'meu-kit-nota', 'Nenhum artigo com erros ou melhorias.');
   return caixa;
 }
 

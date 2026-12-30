@@ -19,35 +19,38 @@ const artigos = [
 ];
 
 test('conta só as abertas que estão no texto, no vault e no artigo aberto', () => {
-  assert.equal(abertas(artigos[0]), 2);
-  assert.deepEqual(contagem(artigos, 'b/index.md'), { noVault: 3, noArtigo: 1 });
-  assert.deepEqual(contagem(artigos, 'c/index.md'), { noVault: 3, noArtigo: 0 });
-  assert.deepEqual(contagem(artigos, 'rascunho.md'), { noVault: 3, noArtigo: null });
-  assert.deepEqual(contagem(artigos, null), { noVault: 3, noArtigo: null });
+  assert.deepEqual(abertas(artigos[0]), { erros: 2, melhorias: 0 });
+  const n = (erros: number) => ({ erros, melhorias: 0 });
+  assert.deepEqual(contagem(artigos, 'b/index.md'), { noVault: n(3), noArtigo: n(1) });
+  assert.deepEqual(contagem(artigos, 'c/index.md'), { noVault: n(3), noArtigo: n(0) });
+  assert.deepEqual(contagem(artigos, 'rascunho.md'), { noVault: n(3), noArtigo: null });
+  assert.deepEqual(contagem(artigos, null), { noVault: n(3), noArtigo: null });
 });
+
+const n = (erros: number) => ({ erros, melhorias: 0 });
 
 test('o contador mostra artigo/vault, só o vault fora de um artigo, e some no zero', () => {
   const el = document.createElement('div');
-  mostrarContador(el, { noVault: 43, noArtigo: 11 });
+  mostrarContador(el, { noVault: n(43), noArtigo: n(11) });
   assert.equal(el.dataset.meuKitContador, '11/43');
-  assert.equal(el.getAttribute('aria-label'), 'Revisões: 43 a corrigir no vault, 11 neste artigo');
-  mostrarContador(el, { noVault: 43, noArtigo: null });
+  assert.equal(el.getAttribute('aria-label'), 'Revisões: no vault, 43 erros; neste artigo, 11 erros');
+  mostrarContador(el, { noVault: n(43), noArtigo: null });
   assert.equal(el.dataset.meuKitContador, '43');
-  assert.equal(el.getAttribute('aria-label'), 'Revisões: 43 a corrigir no vault');
-  mostrarContador(el, { noVault: 0, noArtigo: 0 });
+  assert.equal(el.getAttribute('aria-label'), 'Revisões: no vault, 43 erros');
+  mostrarContador(el, { noVault: n(0), noArtigo: n(0) });
   assert.equal(el.dataset.meuKitContador, undefined);
   assert.equal(el.getAttribute('aria-label'), 'Revisões');
 });
 
 test('na barra de status o contador vem por extenso e se esconde no zero', () => {
   const el = document.createElement('div');
-  mostrarNaBarra(el, { noVault: 43, noArtigo: 11 });
-  assert.equal(el.textContent, '11/43 a corrigir');
+  mostrarNaBarra(el, { noVault: n(43), noArtigo: n(11) });
+  assert.equal(el.textContent, 'Abertos aqui: 11 erros | no vault: 43');
   assert.equal(el.hidden, false);
-  assert.equal(el.getAttribute('aria-label'), 'Revisões: 43 a corrigir no vault, 11 neste artigo');
-  mostrarNaBarra(el, { noVault: 43, noArtigo: null });
-  assert.equal(el.textContent, '43 a corrigir');
-  mostrarNaBarra(el, { noVault: 0, noArtigo: null });
+  assert.equal(el.getAttribute('aria-label'), 'Revisões: no vault, 43 erros; neste artigo, 11 erros');
+  mostrarNaBarra(el, { noVault: n(43), noArtigo: null });
+  assert.equal(el.textContent, 'Abertos no vault: 43 erros');
+  mostrarNaBarra(el, { noVault: n(0), noArtigo: null });
   assert.equal(el.hidden, true);
 });
 

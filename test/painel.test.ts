@@ -35,7 +35,7 @@ const dados: DadosDoPainel = {
 
 function painel(tipo = '', d = dados, expandidos = new Map<string, boolean>(), estado = '') {
   const feito: string[] = [];
-  const el = montarPainel(document, d, { tipo, estado }, expandidos, {
+  const el = montarPainel(document, d, { tipo, estado, categoria: '' }, expandidos, {
     agir: (artigo, s, a) => feito.push(`${artigo}:${s.id}:${a}`),
     ir: (artigo, s) => feito.push(`ir:${artigo}:${s.id}`),
     filtrar: (f) => feito.push(`filtro:${f.tipo}:${f.estado}`),
@@ -48,7 +48,7 @@ function painel(tipo = '', d = dados, expandidos = new Map<string, boolean>(), e
 const listas = (g: Element) => [...g.querySelectorAll<HTMLDetailsElement>('details.meu-kit-grupo')];
 const situacoes = (g: Element) => listas(g).map((l) => l.querySelector('summary')!.textContent);
 
-test('cada situação é um accordion; só "A corrigir" começa aberto', () => {
+test('cada situação é um accordion; só "Erros" começa aberto', () => {
   const { grupos } = painel();
   assert.deepEqual(listas(grupos()[0]).map((l) => l.open), [true, false, false, false]);
   assert.deepEqual(listas(grupos()[1]).map((l) => l.open), [true]);
@@ -73,7 +73,7 @@ test('filtra publicações ou drafts, sem mexer no total', () => {
   assert.deepEqual(nomes('drafts'), ['a/index.md']);
   assert.deepEqual(nomes('publicacoes'), ['b/index.md', 'd/index.md']);
   const { el, feito } = painel('', comDraft, new Map(), 'drafts');
-  assert.match(el.textContent!, /A corrigir: 2 no vault · 1 neste artigo/);
+  assert.match(el.textContent!, /Abertos no vault: 2 errosAbertos neste artigo: 1 erro/);
   const seletor = el.querySelectorAll('select')[1];
   assert.deepEqual([...seletor.options].map((o) => o.value), ['', 'publicacoes', 'drafts']);
   assert.equal(seletor.value, 'drafts');
@@ -84,18 +84,18 @@ test('filtra publicações ou drafts, sem mexer no total', () => {
 
 test('agrupa por artigo, o aberto primeiro, com a contagem de cada um', () => {
   const { el, grupos, resumos } = painel();
-  assert.match(el.textContent!, /A corrigir: 2 no vault · 1 neste artigo/);
-  assert.deepEqual(resumos(), ['Artigo aberto (1)', 'Outro artigo (1)', 'Quebrado']);
+  assert.match(el.textContent!, /Abertos no vault: 2 errosAbertos neste artigo: 1 erro/);
+  assert.deepEqual(resumos(), ['Artigo aberto (1 erro)', 'Outro artigo (1 erro)', 'Quebrado']);
   assert.deepEqual(grupos().map((g) => g.open), [true, false, false]);
   assert.match(grupos()[2].textContent!, /inválido/);
 });
 
 test('o artigo aberto mostra todos os status; os outros, só os erros', () => {
   const { grupos } = painel();
-  assert.deepEqual(situacoes(grupos()[0]), ['A corrigir (1)', 'Sugestão aceita (1)', 'Resolvida (1)', 'talvez (1)']);
+  assert.deepEqual(situacoes(grupos()[0]), ['Erros (1)', 'Sugestão aceita (1)', 'Resolvida (1)', 'talvez (1)']);
   assert.match(grupos()[0].textContent!, /ver s12/);
   assert.equal(grupos()[1].querySelectorAll('.meu-kit-sugestao').length, 1);
-  assert.deepEqual(situacoes(grupos()[1]), ['A corrigir (1)']);
+  assert.deepEqual(situacoes(grupos()[1]), ['Erros (1)']);
 });
 
 test('os botões dizem de qual artigo são', () => {
@@ -127,7 +127,7 @@ test('lembra o que foi aberto ou fechado', () => {
 
 test('filtra por tipo em todos os artigos', () => {
   const { el, feito, resumos } = painel('estilo');
-  assert.deepEqual(resumos(), ['Artigo aberto (0)', 'Outro artigo (1)', 'Quebrado']);
+  assert.deepEqual(resumos(), ['Artigo aberto (0 erros)', 'Outro artigo (1 erro)', 'Quebrado']);
   assert.equal(el.querySelectorAll('.meu-kit-sugestao').length, 1);
   const seletor = el.querySelector('select')!;
   assert.deepEqual([...seletor.options].map((o) => o.value), ['', 'crase', 'estilo', 'ortografia']);
@@ -138,13 +138,13 @@ test('filtra por tipo em todos os artigos', () => {
 
 test('fora de um artigo diz que a nota não tem revisão e lista os demais', () => {
   const { el, resumos } = painel('', { ...dados, ativo: 'rascunho.md' });
-  assert.match(el.textContent!, /A corrigir: 2 no vault/);
+  assert.match(el.textContent!, /Abertos no vault: 2 erros/);
   assert.doesNotMatch(el.textContent!, /neste artigo/);
   assert.match(el.textContent!, /não tem revisão/);
-  assert.deepEqual(resumos(), ['Outro artigo (1)', 'Artigo aberto (1)', 'Quebrado']);
+  assert.deepEqual(resumos(), ['Outro artigo (1 erro)', 'Artigo aberto (1 erro)', 'Quebrado']);
 });
 
 test('sem nada a corrigir, diz isso', () => {
   const { el } = painel('', { ativo: null, artigos: [] });
-  assert.match(el.textContent!, /Nenhum artigo com erros/);
+  assert.match(el.textContent!, /Nenhum artigo com erros ou melhorias/);
 });

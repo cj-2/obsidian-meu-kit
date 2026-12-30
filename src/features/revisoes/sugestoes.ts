@@ -7,6 +7,8 @@ export interface Sugestao {
   sugestao: string;
   motivo?: string;
   tipo?: string;
+  /** Só lida: quem grava é a skill. Ver `categoriaDe`. */
+  categoria?: string;
   ocorrencia?: number;
   validacao?: { decisao?: string; nota?: string; em?: string };
   status?: string;
@@ -19,6 +21,11 @@ export interface Revisoes {
 }
 
 export const VERSAO = 2;
+
+export type Categoria = 'erro' | 'melhoria';
+
+/** Melhoria é opcional; sem o campo, ou com outro valor, é erro. */
+export const categoriaDe = (s: Sugestao): Categoria => (s.categoria === 'melhoria' ? 'melhoria' : 'erro');
 
 export type Acao = 'aceitar' | 'descartar' | 'reabrir';
 
@@ -112,6 +119,12 @@ export function marcar(markdown: string, revisoes: Revisoes): Marca[] {
     marcas.push(marca);
   }
   return marcas;
+}
+
+/** Classes do trecho marcado, no editor e na leitura. */
+export function classesDaMarca({ sugestao, bloqueio }: Marca): string {
+  const melhoria = categoriaDe(sugestao) === 'melhoria' ? ' meu-kit-revisao-melhoria' : '';
+  return `meu-kit-revisao${melhoria}${bloqueio ? ' meu-kit-revisao-bloqueada' : ''}`;
 }
 
 export interface Item {

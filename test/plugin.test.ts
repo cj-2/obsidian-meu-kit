@@ -25,7 +25,13 @@ const datas: Record<string, number> = {};
 let ativa = nota;
 const eventos = new Map<string, (...a: any[]) => void>();
 const intervalos: (() => unknown)[] = [];
-let aoFicarPronto: () => unknown = () => {};
+const prontos: (() => unknown)[] = [];
+const aoFicarPronto = () => Promise.all(prontos.splice(0).map((fn) => fn()));
+// como no Obsidian, vários módulos ouvem o mesmo evento
+const ouvir = (nome: string, fn: (...a: any[]) => void) => {
+  const antes = eventos.get(nome);
+  eventos.set(nome, antes ? (...a) => (antes(...a), fn(...a)) : fn);
+};
 const status = (i: number) => JSON.parse(arquivos['posts/a/revisoes.json']).sugestoes[i].status;
 
 const editores: unknown[] = [];
@@ -85,8 +91,8 @@ class Plugin {
     workspace: {
       updateOptions() {},
       iterateAllLeaves: (fn: (f: unknown) => void) => fn(folhaDaNota),
-      on: (nome: string, fn: () => void) => void eventos.set(nome, fn),
-      onLayoutReady: (fn: () => unknown) => void (aoFicarPronto = fn),
+      on: (nome: string, fn: () => void) => void ouvir(nome, fn),
+      onLayoutReady: (fn: () => unknown) => void prontos.push(fn),
       ensureSideLeaf: async (type: string) => {
         if (!folhas.length) await barraLateral.setViewState({ type });
         return barraLateral;
@@ -105,8 +111,9 @@ class Plugin {
       detachLeavesOfType: () => folhas.splice(0),
     },
     vault: {
-      on: (nome: string, fn: () => void) => void eventos.set(`vault:${nome}`, fn),
-      getFileByPath: (p: string) => notas.find((n) => n.path === p) ?? null,
+      on: (nome: string, fn: () => void) => void ouvir(`vault:${nome}`, fn),
+      getFileByPath: (p: string) => notas.find((n) => n.path === p) ?? (p.endsWith('.png') && p in arquivos ? { path: p } : null),
+      getResourcePath: (f: { path: string }) => `app://${f.path}`,
       getMarkdownFiles: () => notas,
       cachedRead: async (f: typeof nota) => arquivos[f.path],
       adapter: {
@@ -118,6 +125,7 @@ class Plugin {
     },
     metadataCache: {
       on: () => ({}),
+      getFirstLinkpathDest: () => null,
       getFileCache: (f: typeof nota) => (f === outra ? { frontmatter: { title: 'O outro', draft: true } } : null),
     },
   };
@@ -150,6 +158,7 @@ const obsidian = {
   MarkdownRenderChild: class { constructor(public containerEl: unknown) {} },
   MarkdownPreviewRenderer: { unregisterPostProcessor: (p: unknown) => leitores.splice(leitores.indexOf(p), 1) },
   editorInfoField,
+  editorLivePreviewField: StateField.define({ create: () => true, update: (v) => v }),
 };
 
 test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e desliga', async () => {
@@ -321,9 +330,33 @@ test('o plugin montado marca, decide pelo hover, pela leitura e pelo painel, e d
   cm.destroy();
   cm = undefined;
 
+  // carrossel, ligado junto: na leitura e no live preview, com as imagens da pasta da nota
+  const comCarrossel = 'oi\n\n{{< carrossel titulo="Fotos" >}}\n![a](./img/a.png "legenda")\n![b](./img/b.png)\n{{< /carrossel >}}';
+  arquivos['posts/a/img/a.png'] = 'png';
+  const secaoDoCarrossel = document.createElement('div');
+  secaoDoCarrossel.innerHTML = '<p>{{&lt; carrossel &gt;}}</p>';
+  await leitores[1](secaoDoCarrossel, { sourcePath: nota.path, getSectionInfo: () => ({ text: comCarrossel, lineStart: 2, lineEnd: 5 }) });
+  assert.ok(secaoDoCarrossel.classList.contains('meu-kit-carrossel-fonte'));
+  assert.equal(secaoDoCarrossel.querySelector('img')!.getAttribute('src'), 'app://posts/a/img/a.png');
+  assert.match(secaoDoCarrossel.textContent!, /Imagem não encontrada: \.\/img\/b\.png/);
+  cm = new EditorView({
+    state: EditorState.create({ doc: comCarrossel, extensions: [editorInfoField, obsidian.editorLivePreviewField, editores[1] as never] }),
+    parent: document.body,
+  });
+  assert.equal(cm.dom.querySelectorAll('.meu-kit-carrossel img').length, 1);
+  arquivos['posts/a/img/b.png'] = 'png';
+  eventos.get('vault:create')!({ path: 'posts/a/img/b.png' });
+  assert.equal(cm.dom.querySelectorAll('.meu-kit-carrossel img').length, 2);
+  assert.equal(cm.state.doc.toString(), comCarrossel);
+  cm.destroy();
+  cm = undefined;
+
   await plugin.alternarModulo('revisoes', false);
-  assert.equal(leitores.length, 0);
+  assert.equal(leitores.length, 1);
   assert.equal(folhas.length, 0);
+  await plugin.alternarModulo('carrossel', false);
+  assert.equal(leitores.length, 0);
+  assert.equal((editores[1] as unknown[]).length, 0);
   assert.equal(barra(), null);
   await plugin.alternarModulo('revisoes', true);
   await plugin.alternarModulo('revisoes', false);

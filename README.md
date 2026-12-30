@@ -48,6 +48,24 @@ Abra o `index.md` de uma publicação que tenha `revisoes.json` ao lado (formato
 
 Mais em [docs/03-revisao-formato-2.md](docs/03-revisao-formato-2.md) e [docs/04-contador-e-painel.md](docs/04-contador-e-painel.md), [docs/05-desfazer-o-aceite.md](docs/05-desfazer-o-aceite.md).
 
+## Módulo `carrossel`: carrossel de imagens
+
+Mostra o shortcode do blog como um carrossel: título, setas, bolinhas, arrastar para o lado e a legenda (o texto entre aspas de cada imagem).
+
+```markdown
+{{< carrossel titulo="Fotos da viagem" >}}
+![Praia](./img/praia.jpg "Ao amanhecer")
+![Rua](./img/rua.jpg)
+{{< /carrossel >}}
+```
+
+- Funciona no **live preview** e no **modo de leitura**. No **modo fonte** nada muda: se o live preview estiver desligado (Configurações → Editor), use a leitura.
+- No live preview, clique no carrossel (fora dos botões) ou leve o cursor ao bloco para editar o fonte. O módulo nunca altera o arquivo.
+- Se o bloco tiver **texto** além das imagens, o fonte continua visível e o carrossel aparece abaixo, para não esconder sugestões de revisão.
+- Imagem que não existe aparece como aviso com o caminho; bloco sem `{{< /carrossel >}}` também avisa.
+
+Mais em [docs/06-carrossel.md](docs/06-carrossel.md).
+
 ## Desenvolver
 
 | Comando | O que faz |

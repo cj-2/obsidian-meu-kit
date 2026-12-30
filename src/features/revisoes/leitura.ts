@@ -17,6 +17,8 @@ function textoDe(el: HTMLElement): { texto: string; origem: [Text, number][] } {
   const origem: [Text, number][] = [];
   const andador = el.ownerDocument.createTreeWalker(el, 4 /* SHOW_TEXT */);
   for (let no = andador.nextNode() as Text | null; no; no = andador.nextNode() as Text | null) {
+    // o módulo carrossel repete títulos e legendas na seção: não são o texto da nota
+    if (no.parentElement?.closest('.meu-kit-carrossel')) continue;
     for (let i = 0; i < no.data.length; i++) {
       const espaco = /\s/.test(no.data[i]);
       if (espaco && texto.endsWith(' ')) continue;

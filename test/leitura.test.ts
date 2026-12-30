@@ -34,3 +34,11 @@ test('não marca se o HTML não tem as mesmas repetições do Markdown', () => {
   const el = elemento('<p>na loja e na loja</p>');
   assert.deepEqual(marcarElemento(el, texto, { lineStart: 0, lineEnd: 0 }, marcas({ trecho: 'na loja', sugestao: 'à loja' }, texto)), []);
 });
+
+test('o que o carrossel põe na seção não conta como repetição do trecho', () => {
+  const md = 'fui na loja';
+  const el = document.createElement('div');
+  el.innerHTML = '<p>fui na loja</p><div class="meu-kit-carrossel"><p>na loja</p></div>';
+  const marcas = marcar(md, lerRevisoes(json([sugestao({ trecho: 'na loja', sugestao: 'à loja' })])));
+  assert.equal(marcarElemento(el, md, { lineStart: 0, lineEnd: 0 }, marcas).length, 1);
+});

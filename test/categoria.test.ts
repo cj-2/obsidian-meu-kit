@@ -48,13 +48,13 @@ test('o selo da aba conta só erros; a barra de status mostra as melhorias à pa
   mostrarNaBarra(barra, c);
   assert.equal(aba.dataset.meuKitContador, '2/2');
   assert.equal(aba.getAttribute('aria-label'), 'Revisões: no vault, 2 erros · 2 melhorias; neste artigo, 2 erros · 1 melhoria');
-  assert.equal(barra.textContent, '2/2 erros · 1/2 melhorias');
+  assert.equal(barra.textContent, 'Abertos aqui: 2 erros · 1 melhoria | no vault: 2 · 2');
 
   const semErros = contagem([soMelhoria], null);
   mostrarContador(aba, semErros);
   mostrarNaBarra(barra, semErros);
   assert.equal(aba.dataset.meuKitContador, undefined);
-  assert.equal(barra.textContent, '1 melhoria');
+  assert.equal(barra.textContent, 'Abertos no vault: 0 erros · 1 melhoria');
   assert.equal(barra.hidden, false);
 });
 
@@ -78,8 +78,8 @@ test('painel: "Erros" antes e aberto, "Melhorias" depois e recolhido; publicaç�
   assert.deepEqual(resumos, ['a/index.md (2 erros · 1 melhoria)', 'b/index.md (0 erros · 1 melhoria)']);
   assert.deepEqual(grupos(0), [['Erros (2)', true], ['Melhorias (1)', false]]);
   assert.deepEqual(grupos(1), [['Melhorias (1)', false]]);
-  assert.match(el.textContent!, /No vault: 2 erros · 2 melhorias/);
-  assert.match(el.textContent!, /Neste artigo: 2 erros · 1 melhoria/);
+  assert.match(el.textContent!, /Abertos no vault: 2 erros · 2 melhorias/);
+  assert.match(el.textContent!, /Abertos neste artigo: 2 erros · 1 melhoria/);
 });
 
 test('filtro por categoria combina com o filtro por tipo', () => {

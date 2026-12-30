@@ -50,16 +50,12 @@ function descricao({ noVault, noArtigo }: Contagem) {
 /** "artigo/vault", ou só o vault fora de um artigo. */
 const numeros = ({ noVault, noArtigo }: Contagem, qual: keyof Numeros) => (noArtigo ? `${noArtigo[qual]}/${noVault[qual]}` : `${noVault[qual]}`);
 
-/** O item da barra de status, por extenso. */
+/** O item da barra de status: diz que são as abertas e separa o artigo do vault. */
 export function mostrarNaBarra(el: HTMLElement, c: Contagem) {
-  const { erros, melhorias } = c.noVault;
-  el.hidden = !erros && !melhorias;
-  el.textContent = [
-    erros ? plural(numeros(c, 'erros'), erros, 'erro', 'erros') : '',
-    melhorias ? plural(numeros(c, 'melhorias'), melhorias, 'melhoria', 'melhorias') : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const { noVault, noArtigo } = c;
+  el.hidden = !noVault.erros && !noVault.melhorias;
+  const vault = noVault.melhorias ? `${noVault.erros} · ${noVault.melhorias}` : `${noVault.erros}`;
+  el.textContent = noArtigo ? `Abertos aqui: ${porExtenso(noArtigo)} | no vault: ${vault}` : `Abertos no vault: ${porExtenso(noVault)}`;
   el.setAttribute('aria-label', descricao(c));
 }
 

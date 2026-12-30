@@ -73,7 +73,7 @@ test('filtra publicações ou drafts, sem mexer no total', () => {
   assert.deepEqual(nomes('drafts'), ['a/index.md']);
   assert.deepEqual(nomes('publicacoes'), ['b/index.md', 'd/index.md']);
   const { el, feito } = painel('', comDraft, new Map(), 'drafts');
-  assert.match(el.textContent!, /No vault: 2 errosNeste artigo: 1 erro/);
+  assert.match(el.textContent!, /Abertos no vault: 2 errosAbertos neste artigo: 1 erro/);
   const seletor = el.querySelectorAll('select')[1];
   assert.deepEqual([...seletor.options].map((o) => o.value), ['', 'publicacoes', 'drafts']);
   assert.equal(seletor.value, 'drafts');
@@ -84,7 +84,7 @@ test('filtra publicações ou drafts, sem mexer no total', () => {
 
 test('agrupa por artigo, o aberto primeiro, com a contagem de cada um', () => {
   const { el, grupos, resumos } = painel();
-  assert.match(el.textContent!, /No vault: 2 errosNeste artigo: 1 erro/);
+  assert.match(el.textContent!, /Abertos no vault: 2 errosAbertos neste artigo: 1 erro/);
   assert.deepEqual(resumos(), ['Artigo aberto (1 erro)', 'Outro artigo (1 erro)', 'Quebrado']);
   assert.deepEqual(grupos().map((g) => g.open), [true, false, false]);
   assert.match(grupos()[2].textContent!, /inválido/);
@@ -138,7 +138,7 @@ test('filtra por tipo em todos os artigos', () => {
 
 test('fora de um artigo diz que a nota não tem revisão e lista os demais', () => {
   const { el, resumos } = painel('', { ...dados, ativo: 'rascunho.md' });
-  assert.match(el.textContent!, /No vault: 2 erros/);
+  assert.match(el.textContent!, /Abertos no vault: 2 erros/);
   assert.doesNotMatch(el.textContent!, /neste artigo/);
   assert.match(el.textContent!, /não tem revisão/);
   assert.deepEqual(resumos(), ['Outro artigo (1 erro)', 'Artigo aberto (1 erro)', 'Quebrado']);

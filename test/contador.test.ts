@@ -45,11 +45,11 @@ test('o contador mostra artigo/vault, só o vault fora de um artigo, e some no z
 test('na barra de status o contador vem por extenso e se esconde no zero', () => {
   const el = document.createElement('div');
   mostrarNaBarra(el, { noVault: n(43), noArtigo: n(11) });
-  assert.equal(el.textContent, '11/43 erros');
+  assert.equal(el.textContent, 'Abertos aqui: 11 erros | no vault: 43');
   assert.equal(el.hidden, false);
   assert.equal(el.getAttribute('aria-label'), 'Revisões: no vault, 43 erros; neste artigo, 11 erros');
   mostrarNaBarra(el, { noVault: n(43), noArtigo: null });
-  assert.equal(el.textContent, '43 erros');
+  assert.equal(el.textContent, 'Abertos no vault: 43 erros');
   mostrarNaBarra(el, { noVault: n(0), noArtigo: null });
   assert.equal(el.hidden, true);
 });

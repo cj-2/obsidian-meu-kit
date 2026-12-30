@@ -32,8 +32,8 @@ export function montarPainel(
   const caixa = doc.createElement('div');
   caixa.className = 'meu-kit-painel';
   const { noVault, noArtigo } = contagem(artigos, ativo);
-  criar(caixa, 'p', '', `No vault: ${porExtenso(noVault)}`);
-  if (noArtigo) criar(caixa, 'p', '', `Neste artigo: ${porExtenso(noArtigo)}`);
+  criar(caixa, 'p', '', `Abertos no vault: ${porExtenso(noVault)}`);
+  if (noArtigo) criar(caixa, 'p', '', `Abertos neste artigo: ${porExtenso(noArtigo)}`);
   if (ativo && !artigos.some((a) => a.caminho === ativo)) criar(caixa, 'p', 'meu-kit-nota', 'Esta nota não tem revisão.');
 
   const tipos = [...new Set(artigos.flatMap((a) => a.itens.map((i) => i.sugestao.tipo ?? '')).filter(Boolean))].sort((a, b) =>
